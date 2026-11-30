@@ -300,3 +300,29 @@ class WorkerCommandTest(unittest.TestCase):
         self.assertIs(seen["stdin"], jobs.subprocess.DEVNULL)
         self.assertEqual(seen["env"]["GIT_TERMINAL_PROMPT"], "0")
         self.assertEqual(seen["env"]["GCM_INTERACTIVE"], "never")
+
+
+class PostDesignTest(unittest.TestCase):
+    def test_posting_a_design_reports_the_status_change_it_applies(self):
+        project = parse_project({"repo": "Team/Example", "maintainers": ["alice"], "labels": {"statuses": {
+            "design-needed": "status:design-needed", "design-review": "status:design-review"}}})
+        needed, review = project.labels.status("design-needed"), project.labels.status("design-review")
+        job = {"id": "abcabcabcabc", "status": "done", "target": "issue", "type": "design", "pr": 7,
+               "url": "https://github.com/Team/Example/issues/7", "facts": {"statusAtStart": needed}}
+        edits = []
+
+        def fake_gh(args):
+            edits.append(args)
+            return "https://github.com/Team/Example/issues/7#issuecomment-1" if args[1] == "comment" else ""
+
+        with tempfile.TemporaryDirectory() as path:
+            (Path(path) / job["id"]).mkdir()
+            with patch.multiple(triage, PROJECT=project, LABELS=project.labels, REPO="Team/Example",
+                                MAINTAINERS=["alice"],
+                                gh_json=lambda args: {"state": "OPEN", "labels": [{"name": needed}], "assignees": []},
+                                gh=fake_gh), \
+                 patch.multiple(jobs, JOBS_DIR=Path(path), load=lambda jid: job, viewer=lambda: "alice",
+                                update=lambda jid, **fields: fields):
+                result = jobs.post_issue(job["id"], "Design proposal for #7", {})
+        self.assertEqual(result["posted"]["actions"], ["comment", f"status → {review}"])
+        self.assertIn(["issue", "edit", "7", "-R", "Team/Example", "--add-label", review, "--remove-label", needed], edits)
