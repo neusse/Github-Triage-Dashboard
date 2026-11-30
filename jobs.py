@@ -448,8 +448,9 @@ def enqueue_issue(task: str, numbers: list[int], force: bool = False, digest: st
         elif r["stage"] not in ISSUE_TASKS[task]:
             skipped.append({"pr": n, "reason": f"stage is {r['stage']}; {task} applies to {', '.join(sorted(ISSUE_TASKS[task]))}"})
             continue
+        # A discarded result (dismissed) no longer blocks a new run: Discard already removed its worktree.
         dup = next((j for j in existing if j.get("type") == task and j["pr"] == n
-                    and j["status"] in ACTIVE + ("done",)), None)
+                    and (j["status"] in ACTIVE or (j["status"] == "done" and not j.get("dismissed")))), None)
         if dup and (not force or dup["status"] in ACTIVE):
             skipped.append({"pr": n, "reason": f"{task} already {dup['status']} (job {dup['id']})"})
             continue

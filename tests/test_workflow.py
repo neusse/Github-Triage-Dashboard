@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import jobs
 import triage
-from project_config import parse_project, target_config
+from project_config import parse_project, target_config, write_json
 
 
 class RepositoryConfigurationTest(unittest.TestCase):
@@ -339,3 +339,22 @@ class JobTreeTest(unittest.TestCase):
             self.assertNotEqual(tree, jobs.JOBS_DIR / "0047232683c2" / "tree")
             self.assertEqual(tree, jobs.job_tree("0047232683c2"))
             self.assertLess(len(str(tree / deepest)), 240)
+
+
+class IssueRerunTest(unittest.TestCase):
+    def test_a_discarded_draft_does_not_block_a_new_run_but_a_kept_one_does(self):
+        row = {"number": 7, "title": "Example", "author": "dev", "url": "https://github.com/Team/Example/issues/7",
+               "excluded": False, "assignees": [], "stage": "triage"}
+        done = {"id": "aaaaaaaaaaaa", "type": "triage", "pr": 7, "status": "done", "dismissed": False}
+        with tempfile.TemporaryDirectory() as path:
+            write_json(Path(path) / "latest.json", {"issues": {"rows": [row]}, "prs": []})
+            saved = []
+            with patch.multiple(triage, SNAPDIR=Path(path), base_branch=lambda: "main"), \
+                 patch.multiple(jobs, save=saved.append, _wake=jobs.threading.Event()):
+                with patch.object(jobs, "list_jobs", lambda: [done]):
+                    kept = jobs.enqueue_issue("triage", [7])
+                with patch.object(jobs, "list_jobs", lambda: [{**done, "dismissed": True}]):
+                    discarded = jobs.enqueue_issue("triage", [7])
+        self.assertEqual(kept["created"], [])
+        self.assertIn("already done", kept["skipped"][0]["reason"])
+        self.assertEqual([j["pr"] for j in discarded["created"]], [7])
