@@ -224,17 +224,11 @@ function runningDetailHtml(item) {
     </div>`;
 }
 
+// The Issues view's next action for this issue, plus the state of any linked PR.
 function issueActions(row) {
-  const task = stageTask(row);
-  const job = task && !["approve", "land"].includes(task) ? latestIssueJob(row.number, task) : null;
-  const draft = JOBS.find((j) => j.target === "issue" && j.pr === row.number && j.status === "done");
-  const actions = [];
-  if (draft) actions.push(`<button type="button" class="primary" data-open="${draft.id}">Open ${esc(draftKinds[draft.type] || "draft").toLowerCase()}</button>`);
-  if (row.stage === "design-posted" || task === "implement") actions.push(`<button type="button" data-design="${row.number}">Review design</button>`);
-  else if (job && ACTIVE.includes(job.status)) actions.push(jobPill(job));
-  else if (taskEligible(row, task) && !draft) actions.push(`<button type="button" class="primary" data-itask="${task}" data-num="${row.number}">${TASK_BTN[task]}</button>`);
-  for (const p of SNAP.prs.filter((p) => row.prs.includes(p.number))) actions.push(`<span class="small">PR ${ghLink(p.number, p.url)} ${verdictPill(p)}</span>`);
-  return actions.join(" ");
+  const prs = SNAP.prs.filter((p) => row.prs.includes(p.number))
+    .map((p) => `<span class="small">PR ${ghLink(p.number, p.url)} ${verdictPill(p)}</span>`);
+  return [issueAction(row).html, ...prs].filter(Boolean).join(" ");
 }
 
 async function showIssue(item, seq) {
@@ -299,6 +293,13 @@ async function refreshAll() {
     $("#inbox-status").textContent = error.message;
   }
 }
+
+// A new snapshot for the open item's repository re-renders its detail. Drafts keep their own editor state.
+window.todaySnapshotChanged = () => {
+  const item = findTodayItem(todaySelected);
+  if (inboxPanel.hidden || !item || todayInfo.dataset.key !== item.key || ["draft", "run"].includes(item.kind)) return;
+  if (item.repo.toLowerCase() === SNAP?.repo.toLowerCase()) openTodayItem(item);
+};
 
 // Returning to Today re-opens the selection: another tab may have switched the repository meanwhile.
 window.openInbox = () => {

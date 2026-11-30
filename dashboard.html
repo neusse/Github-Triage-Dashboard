@@ -205,7 +205,8 @@ td ul.blk { color: var(--muted); font-size: 12.5px; padding-left: 16px; }
 .md-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .draft-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
 .draft-bar select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
-.stage-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px 4px; }
+.stage-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px 8px; }
+.issue-action { white-space: nowrap; }
 .stage-chips button { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; }
 .stage-chips button.zero { opacity: .45; }
 .stage-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
@@ -214,7 +215,6 @@ td ul.blk { color: var(--muted); font-size: 12.5px; padding-left: 16px; }
 .ip-row:last-child { border-bottom: 0; }
 .ip-row .ord { color: var(--muted); font-size: 12px; text-align: right; }
 #draft { scroll-margin-top: 130px; }
-#worknav button { padding: 6px 14px; font-size: 13px; }
 button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.small { font-size: 12px; padding: 2px 9px; }
 .note { font-size: 12px; color: var(--muted); }
@@ -290,7 +290,7 @@ kbd { font:11px "Cascadia Code", Consolas, monospace; border:1px solid var(--lin
     <button role="tab" data-tab="overview">Overview</button>
     <button role="tab" data-tab="prs">PR queue<span class="badge" id="b-prs"></span></button>
     <button role="tab" data-tab="issues">Issues<span class="badge" id="b-issues"></span></button>
-    <button role="tab" data-tab="work">Work<span class="badge" id="b-work"></span></button>
+    <button role="tab" data-tab="work">Agent runs<span class="badge" id="b-work"></span></button>
     <button role="tab" data-tab="activity" title="Changes since your last look, alerts, CI runs, and branch rules">Activity<span class="badge" id="b-activity"></span></button>
     <button role="tab" data-tab="reports">Triage reports</button>
   </nav>
@@ -446,32 +446,10 @@ kbd { font:11px "Cascadia Code", Consolas, monospace; border:1px solid var(--lin
   </div>
 
   <div class="panel" id="p-work">
-    <div style="margin-bottom:14px"><span class="seg" id="worknav">
-      <button data-w="prs">PR reviews</button><button data-w="issues">Issue pipeline</button><button data-w="runs">Runs</button></span></div>
     <section id="draft" hidden></section>
-    <div id="w-prs">
-      <section>
-        <h2>Ready to land <small>every gate passes on the exact head: no-findings review, required checks, up to date, no open threads</small></h2>
-        <div id="landable"></div>
-      </section>
-      <section>
-        <h2>Waiting on review <small>open PRs for the target branch without a current review</small>
-          <span class="toolbar"><button id="rv-selected">Review selected</button><button class="primary" id="rv-all">Review all waiting</button></span></h2>
-        <div id="cands"></div>
-      </section>
-    </div>
-    <div id="w-issues">
-      <section>
-        <h2>Issue pipeline <small>ordered by configured priority, kind, and age</small>
-          <span class="toolbar" id="ip-tools"></span></h2>
-        <div class="stage-chips" id="stage-chips"></div>
-        <div id="ip-note" class="note" style="padding:8px 16px 0"></div>
-        <div id="ip-list"></div>
-      </section>
-    </div>
     <div id="w-runs">
       <section>
-        <h2>Runs <small>drafted one at a time with read-only tools; nothing is posted until you press Post</small></h2>
+        <h2>Agent runs <small>drafted one at a time with read-only tools; nothing is posted until you press Post</small></h2>
         <div class="table-wrap"><table id="runs"></table></div>
       </section>
     </div>
@@ -480,22 +458,22 @@ kbd { font:11px "Cascadia Code", Consolas, monospace; border:1px solid var(--lin
   <div class="panel" id="p-prs">
     <section>
       <h2>PR queue <small>Ready first, stacked PRs after their base</small>
-        <span class="toolbar"><button type="button" id="pr-recheck">Recheck queue</button></span></h2>
+        <span class="toolbar"><button type="button" id="rv-all" title="Draft a review for every PR waiting on a review of its current head">Draft reviews for waiting PRs</button><button type="button" id="pr-recheck">Recheck queue</button></span></h2>
       <div id="pr-queue-status" class="pad note" role="status"></div>
       <div class="table-wrap"><table id="prs"></table></div>
     </section>
   </div>
 
   <div class="panel" id="p-issues">
-    <div class="grid3" id="mix" style="margin-bottom:16px"></div>
     <section>
-      <h2>Issues <small id="issuecount"></small></h2>
+      <h2>Issues <small id="issuecount"></small><span class="toolbar" id="ip-tools"></span></h2>
+      <div class="stage-chips" id="stage-chips" aria-label="Pipeline stage"></div>
+      <div id="ip-note" class="note" style="padding:4px 16px 0"></div>
       <div class="filters">
-        <select id="f-prio"><option value="">All priorities</option></select>
-        <select id="f-status"><option value="">All statuses</option></select>
-        <select id="f-area"><option value="">All areas</option></select>
+        <select id="f-prio" aria-label="Priority"><option value="">All priorities</option></select>
+        <select id="f-area" aria-label="Area"><option value="">All areas</option></select>
         <label class="small muted"><input type="checkbox" id="f-flag"> flagged only</label>
-        <input id="f-text" placeholder="Search title or #" size="24">
+        <input id="f-text" placeholder="Search title or #" size="24" aria-label="Search issues">
       </div>
       <div class="table-wrap"><table id="issues"></table></div>
     </section>
@@ -560,12 +538,12 @@ $("#theme").onclick = () => {
 const TABS = ["inbox", "overview", "prs", "issues", "work", "activity", "reports", "projects"];
 // Older links name views that are now sections of Activity, or that Today replaced.
 const VIEW_ALIASES = { changes: "activity", alerts: "activity", ci: "activity", decisions: "inbox" };
-const VIEW_TITLES = { inbox: "Today", overview: "Overview", prs: "PR queue", issues: "Issues", work: "Work",
+const VIEW_TITLES = { inbox: "Today", overview: "Overview", prs: "PR queue", issues: "Issues", work: "Agent runs",
   activity: "Activity", reports: "Triage reports", projects: "Projects" };
 function showTab(t, push = true) {
   let sub = null;
   if (t && t.includes(":")) { [t, sub] = t.split(":"); }
-  if (sub && t === "work") setTimeout(() => showWorkSub(sub));  // e.g. #work:issues
+  if (t === "work" && sub && sub !== "runs") t = sub;  // older links: #work:prs, #work:issues
   const section = VIEW_ALIASES[t] === "activity" ? $("#act-" + t) : null;
   t = VIEW_ALIASES[t] || t;
   if (!PROJECT_ROUTE && t !== "inbox") t = "projects";
@@ -574,7 +552,7 @@ function showTab(t, push = true) {
   // One draft editor is shared: it sits in Today's detail pane or at the top of Work.
   const draft = $("#draft");
   if (t === "inbox") $("#today-detail").append(draft);
-  else if (t === "work" && draft.parentElement !== $("#p-work")) $("#w-prs").before(draft);
+  else if (["work", "prs", "issues"].includes(t) && draft.parentElement !== $("#p-" + t)) $("#p-" + t).prepend(draft);
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
   store.set("triage-tab-v2", t);
   if (t === "inbox") setTimeout(() => window.openInbox?.());
@@ -708,7 +686,9 @@ function render(s) {
     CANDS = [];
     $("#draft").hidden = true;
   }
+  const snapshotChanged = SNAP?.file !== s.file || SNAP?.repo !== s.repo;
   SNAP = s;
+  if (snapshotChanged) setTimeout(() => window.todaySnapshotChanged?.());  // after this render finishes
   if (!$("#p-overview").hidden && pinnedState.repo !== s.repo) loadPinnedIssues();
   for (const [number, update] of branchUpdates) {
     if (!s.prs.some((p) => p.number === number && p.head === update.head) || update.until <= Date.now()) {
@@ -781,7 +761,8 @@ function render(s) {
     (prs.length ? prs.map((p, idx) => `<tr>
       <td class="mono">${idx + 1}. ${ghLink(p.number, p.url)}</td>
       <td class="title-cell">${esc(p.title)}<div class="small muted">${esc(p.author)}${p.maintainerAuthor ? ' <span class="pill info">maint</span>' : ""} · ${esc(p.size)} · ${p.commits} commits · head <code>${p.head.slice(0, 9)}</code>${p.closes.length ? " · closes " + p.closes.map((n) => "#" + n).join(", ") : ""}${p.autoMerge ? ' · <span class="pill info">auto-merge armed</span>' : ""}</div>${p.labels.length ? `<div class="small muted">${p.labels.map(esc).join(" · ")}</div>` : ""}</td>
-      <td>${verdictPill(p)}${CHG && CHG.touchedPrs.includes(p.number) ? ' <span class="pill warn" title="Changed since your baseline; see the Changes tab">changed</span>' : ""}
+      <td>${verdictPill(p)}${CHG && CHG.touchedPrs.includes(p.number) ? ' <span class="pill warn" title="Changed since your baseline; see Activity">changed</span>' : ""}
+        ${latestJobFor(p.number, p.head) ? " " + jobPill(latestJobFor(p.number, p.head)) : ""}
         <div class="small muted">${[p.nextActor === "—" ? "" : esc(p.nextActor), p.status ? esc(p.status) + " " + days(p.statusAgeDays) : ""].filter(Boolean).join(" · ")}</div></td>
       <td><div class="gates">${Object.entries(p.gates).map(([k, g]) => `<span class="gate ${g.ok ? "ok" : "no"}">${g.ok ? "✓" : "✗"} ${esc(GATE_NAMES[k])}: ${esc(g.text)}</span>`).join("")}</div>
         ${p.lastReview ? `<div class="small muted" style="margin-top:4px">last review: ${esc(p.lastReview.by)} ${esc(p.lastReview.state.toLowerCase())} @<code>${esc(p.lastReview.commit)}</code> ${ago(p.lastReview.at)}</div>` : ""}</td>
@@ -801,15 +782,8 @@ function render(s) {
     el.innerHTML = first + values.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("");
   };
   fill("#f-prio", Object.keys(s.issues.byPriority));
-  fill("#f-status", Object.keys(s.issues.byStatus));
   fill("#f-area", Object.keys(s.issues.byArea));
   renderIssues();
-  const bars = (title, obj) => {
-    const max = Math.max(...Object.values(obj), 1);
-    return `<section><h2>${esc(title)}</h2><div class="pad bars">` +
-      Object.entries(obj).map(([k, n]) => `<span>${esc(k)}</span><div class="bar" style="width:${(n / max) * 100}%"></div><span class="mono">${n}</span>`).join("") + "</div></section>";
-  };
-  $("#mix").innerHTML = bars("By priority", s.issues.byPriority) + bars("By status", s.issues.byStatus) + bars("By area", s.issues.byArea);
 
   // CI + rules
   $("#ci").innerHTML = s.ci.error ? `<div class="pill bad">BLOCKED: ${esc(s.ci.error)}</div>` :
@@ -825,27 +799,93 @@ function render(s) {
      ${r.warnings.map((warning) => `<div class="small muted">${esc(warning)}</div>`).join("")}`;
 }
 
+const STAGE_NOTES = {
+  triage: "Draft a classification and suggest changes using existing GitHub labels.",
+  scope: "Draft a recommendation for the maintainer's scope decision.",
+  "design-needed": "Draft a design proposal for the issue.",
+  "design-posted": "Select Review design on an issue to open the proposal and its GitHub discussion.",
+  "design-changes": "Draft a revision to the proposal.",
+  approved: "Read the approved design to start implementation.",
+  implementing: "The issue is in progress.",
+  "in-review": "The linked PR or issue is waiting for review.",
+  "ready-to-merge": "A linked PR passes the configured gates.",
+  "ready-for-human": "This issue is reserved for human implementation.",
+  blocked: "Waiting on another item.",
+  excluded: "These issues match this project's title exclusion pattern. Refresh to pick up changes made on GitHub.",
+  info: "Waiting for more information.",
+};
+
+// The next action for one issue, from its pipeline stage.
+function issueAction(r) {
+  const task = stageTask(r);
+  const job = ["approve", "land"].includes(task) ? null : latestIssueJob(r.number, task);
+  const ok = taskEligible(r, task);
+  const draft = JOBS.find((j) => j.target === "issue" && j.pr === r.number && j.status === "done");
+  // A draft for this stage's task is the next step. An older draft (the issue moved on since) stays reachable
+  // without hiding the stage's own action, such as Review design.
+  const current = draft && draft.type === task;
+  const stageAction = current ? `<button type="button" class="small primary" data-open="${draft.id}">Open draft</button>`
+    : task === "land"
+    ? SNAP.prs.filter((p) => r.prs.includes(p.number) && ["ready", "needs-auth"].includes(p.verdict)).map((p) => `${ghLink(p.number, p.url)} ${landBtn(p)}`).join(" ")
+    : r.stage === "design-posted" || task === "implement"
+    ? `<button type="button" class="small ${r.stage === "design-posted" || ok ? "primary" : ""}" data-design="${r.number}">Review design</button>`
+    : ok && !(job && ACTIVE.includes(job.status)) ? `<button type="button" class="small" data-itask="${task}" data-num="${r.number}">${TASK_BTN[task]}</button>` : "";
+  const older = draft && !current ? `<button type="button" class="small" data-open="${draft.id}">Open ${esc(TASK_WORD[draft.type] || "")} draft</button>` : "";
+  return { task, ok, job, html: (job && !current ? jobPill(job) + " " : "") + [stageAction, older].filter(Boolean).join(" ") };
+}
+
 function renderIssues() {
   if (!SNAP) return;
-  const pr = $("#f-prio").value, st = $("#f-status").value, ar = $("#f-area").value,
+  const stages = SNAP.issues.stages;
+  if (STAGE !== "all" && !stages.some((st) => st.key === STAGE)) STAGE = "all";
+  $("#stage-chips").innerHTML = `<button data-stage="all" aria-pressed="${STAGE === "all"}">All ${SNAP.issues.rows.length}</button>` +
+    stages.map((st) => `${["approved", "tracker"].includes(st.key) ? '<span class="arrow">│</span>' : '<span class="arrow">›</span>'}<button data-stage="${st.key}" class="${st.count ? "" : "zero"}" aria-pressed="${st.key === STAGE}">${esc(st.label)} ${st.count}</button>`).join("");
+  const stage = stages.find((st) => st.key === STAGE);
+  const task = stage?.task;
+  $("#ip-note").textContent = stage ? (STAGE === "ready" ? (task === "design" ? "Draft a design before starting implementation." : "Ready for a contributor.") : STAGE_NOTES[STAGE] || "") : "";
+
+  const pr = $("#f-prio").value, ar = $("#f-area").value,
     fl = $("#f-flag").checked, tx = $("#f-text").value.trim().toLowerCase().replace(/^#/, "");
-  const rows = SNAP.issues.rows.filter((i) =>
-    (!pr || (i.priority || "(none)") === pr) && (!st || (i.status || "(none)") === st) &&
+  // The snapshot lists issues by configured priority, kind, and age.
+  const rows = SNAP.issues.rows.filter((i) => (STAGE === "all" || i.stage === STAGE) &&
+    (!pr || (i.priority || "(none)") === pr) &&
     (!ar || (i.areas.length ? i.areas : ["(none)"]).includes(ar)) && (!fl || i.flags.length) &&
-    (!tx || i.title.toLowerCase().includes(tx) || String(i.number) === tx))
-    .sort((a, b) => (a.priorityRank ?? Infinity) - (b.priorityRank ?? Infinity) || a.number - b.number);
+    (!tx || i.title.toLowerCase().includes(tx) || String(i.number) === tx));
   $("#issuecount").textContent = `${rows.length} of ${SNAP.issues.rows.length}`;
-  $("#issues").innerHTML = `<tr><th>#</th><th>Priority</th><th>Title</th><th>Status</th><th>Assignees</th><th>Quiet</th><th>Flags</th></tr>` +
-    rows.map((i) => `<tr>
+
+  // Batch drafting applies to the selected stage only.
+  const batch = stage && task && !["approve", "land", "implement"].includes(task);
+  const eligible = batch ? rows.filter((r) => taskEligible(r, task)) : [];
+  $("#ip-tools").innerHTML = eligible.length
+    ? `<button type="button" id="ip-selected">${TASK_BTN[task]}: selected</button><button type="button" id="ip-next">${TASK_BTN[task]}: next 3</button><button type="button" class="primary" id="ip-all">${TASK_BTN[task]}: all ${eligible.length}</button>` : "";
+  const checked = new Set([...document.querySelectorAll("#issues input:checked")].map((c) => c.value));
+  $("#issues").innerHTML = `<tr><th>${eligible.length ? "" : ""}</th><th>#</th><th>Priority</th><th>Title</th><th>Stage</th><th>Assignees</th><th>Quiet</th><th>Next action</th></tr>` +
+    (rows.length ? rows.map((i) => {
+      const a = issueAction(i);
+      const pick = batch && a.ok ? `<input type="checkbox" value="${i.number}" aria-label="Select #${i.number}" ${checked.has(String(i.number)) ? "checked" : ""} ${a.job && ACTIVE.includes(a.job.status) ? "disabled" : ""}>` : "";
+      return `<tr>
+      <td>${pick}</td>
       <td class="mono">${ghLink(i.number, i.url)}</td><td>${prioPill(i.priority, i.priorityRank)}</td>
-      <td class="title-cell">${esc(i.title)}<div class="small muted">${i.labels.map(esc).join(" · ")}${i.tracker ? " · tracker" : ""}${i.prs.length ? " · PR " + i.prs.map((n) => "#" + n).join(", ") : ""}${i.comments ? " · " + i.comments + " comments" : ""}</div></td>
-      <td class="small">${esc((i.status || "none"))}</td>
+      <td class="title-cell">${esc(i.title)}<div class="small muted">${kindPill(i.kind)} ${i.areas.map(esc).join(" ")}${i.tracker ? " · tracker" : ""}${i.prs.length ? " · PR " + i.prs.map((n) => "#" + n).join(", ") : ""}${i.comments ? " · " + i.comments + " comments" : ""}
+        ${i.flags.map((f) => `<span class="pill warn">${esc(f)}</span>`).join(" ")}</div></td>
+      <td class="small">${esc(stages.find((st) => st.key === i.stage)?.label || i.status || "none")}</td>
       <td class="small">${esc(i.assignees.join(", ") || "–")}</td>
       <td class="small mono">${days(i.updatedAgeDays)}</td>
-      <td>${i.flags.map((f) => `<span class="pill warn">${esc(f)}</span>`).join(" ")}</td>
-    </tr>`).join("");
+      <td class="issue-action">${a.html}</td>
+    </tr>`;
+    }).join("") : `<tr><td colspan="8" class="empty">No issues match.</td></tr>`);
+
+  if (!eligible.length) return;
+  const run = (nums) => startTask(task, nums);
+  $("#ip-selected").onclick = () => { const n = [...document.querySelectorAll("#issues input:checked")].map((c) => +c.value); n.length ? run(n) : showErr("Select at least one issue first."); };
+  $("#ip-next").onclick = () => run(eligible.filter((r) => !latestIssueJob(r.number, task)).slice(0, 3).map((r) => r.number));
+  $("#ip-all").onclick = () => { if (confirm(`Draft ${task} for all ${eligible.length} issue(s) in "${stage.label}"? They run one at a time, ${CFG.agent === "claude" ? `up to $${CFG.max_budget_usd} each` : "using Codex"}. Nothing is posted.`)) run(eligible.map((r) => r.number)); };
 }
-["#f-prio", "#f-status", "#f-area", "#f-flag"].forEach((s) => $(s).addEventListener("change", renderIssues));
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("#stage-chips button");
+  if (b) { STAGE = b.dataset.stage; store.set("triage-stage", STAGE); renderIssues(); }
+});
+["#f-prio", "#f-area", "#f-flag"].forEach((s) => $(s).addEventListener("change", renderIssues));
 $("#f-text").addEventListener("input", renderIssues);
 
 // ---------------------------------------------------------------- changes
@@ -1008,16 +1048,7 @@ function latestJobFor(n, head) { return JOBS.find((j) => j.pr === n && j.head ==
 
 const TASK_WORD = { review: "review", triage: "triage", scope: "scope", design: "design", implement: "implement" };
 const TASK_BTN = { triage: "Draft triage", scope: "Draft scope", design: "Draft design", approve: "Approve design", land: "Land", implement: "Implement" };
-let WORK_SUB = store.get("triage-work-sub") || "prs";
-let STAGE = store.get("triage-stage") || "ready";
-
-function showWorkSub(s) {
-  WORK_SUB = s; store.set("triage-work-sub", s);
-  ["prs", "issues", "runs"].forEach((x) => { $("#w-" + x).hidden = x !== s; });
-  document.querySelectorAll("#worknav button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === s));
-}
-document.querySelectorAll("#worknav button").forEach((b) => b.onclick = () => showWorkSub(b.dataset.w));
-showWorkSub(WORK_SUB);
+let STAGE = store.get("triage-stage") || "all";
 
 const jobPill = (j) => `<span class="pill ${JOB_PILL[j.status][0]}">${ACTIVE.includes(j.status) && j.status !== "queued" ? '<span class="spin"></span>' : ""}${JOB_PILL[j.status][1]}</span>`;
 const kindPill = (k) => k ? `<span class="pill">${esc(k)}</span>` : "";
@@ -1026,34 +1057,15 @@ function latestIssueJob(n, type) { return JOBS.find((j) => j.target === "issue" 
 function renderWork() {
   const active = JOBS.filter((j) => ACTIVE.includes(j.status)).length;
   const drafts = JOBS.filter((j) => j.status === "done").length;
-  setBadge("#b-work", active ? `${active} running` : drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : CANDS.length,
-    active ? "warn" : drafts ? "ok" : CANDS.length ? "warn" : "");
-  const stages = SNAP ? SNAP.issues.stages : [];
-  const workable = stages.filter((s) => s.task).reduce((a, s) => a + s.count, 0);
-  document.querySelector('#worknav [data-w="prs"]').textContent = `PR reviews (${CANDS.length})`;
-  document.querySelector('#worknav [data-w="issues"]').textContent = `Issue pipeline (${workable})`;
-  document.querySelector('#worknav [data-w="runs"]').textContent = `Runs (${JOBS.length})` + (drafts ? ` · ${drafts} draft${drafts > 1 ? "s" : ""}` : "");
-
-  // PR reviews
-  const prs = SNAP ? SNAP.prs : [];
-  const cands = prs.filter((p) => CANDS.includes(p.number));
-  const landable = prs.filter((p) => ["ready", "needs-auth"].includes(p.verdict));
-  $("#landable").innerHTML = landable.length ? landable.map((p, i) => `<div class="cand"><span class="ord">${i + 1}.</span>
-      <span class="mono">${ghLink(p.number, p.url)}</span>
-      <span>${esc(p.title)}<div class="small muted">${esc(p.author)} · head <code>${p.head.slice(0, 9)}</code>${p.closes.length ? " · closes " + p.closes.map((n) => "#" + n).join(", ") : ""}</div></span>
-      <span>${verdictPill(p)} ${landBtn(p)}</span></div>`).join("")
-    : `<div class="caught">Nothing passes every gate right now.</div>`;
-  $("#rv-all").textContent = `Review all waiting (${cands.length})`;
-  $("#rv-all").disabled = !cands.length;
-  $("#cands").innerHTML = cands.length ? cands.map((p) => {
-    const j = latestJobFor(p.number, p.head);
-    return `<label class="cand"><input type="checkbox" value="${p.number}" ${j && ACTIVE.includes(j.status) ? "disabled" : ""}>
-      <span class="mono">${ghLink(p.number, p.url)}</span>
-      <span>${esc(p.title)}<div class="small muted">${esc(p.author)} · head <code>${p.head.slice(0, 9)}</code> · ${esc(p.gates.review.text)} · checks ${esc(p.gates.checks.text)} · ${esc(p.gates.uptodate.text)}</div></span>
-      <span>${j ? jobPill(j) : ""}</span></label>`;
-  }).join("") : `<div class="caught">✓ No PR is waiting on a review of its current head.</div>`;
-
-  renderPipeline();
+  setBadge("#b-work", active ? `${active} running` : drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : "",
+    active ? "warn" : drafts ? "ok" : "");
+  // Match the server: only a running, drafted, or posted review of this head blocks another; failed ones can retry.
+  const blocksReview = (p) => JOBS.some((j) => (j.type || "review") === "review" && j.pr === p.number && j.head === p.head
+    && (ACTIVE.includes(j.status) || ["done", "posted"].includes(j.status)));
+  const waiting = (SNAP ? SNAP.prs : []).filter((p) => CANDS.includes(p.number) && !blocksReview(p));
+  $("#rv-all").textContent = waiting.length ? `Draft reviews for ${waiting.length} waiting PR${waiting.length > 1 ? "s" : ""}` : "No PRs waiting on a review";
+  $("#rv-all").disabled = !waiting.length;
+  renderIssues();
 
   // Runs
   $("#runs").innerHTML = JOBS.length ? `<tr><th>Item</th><th>Task</th><th>At</th><th>Status</th><th>Started</th><th>Took</th><th>Cost</th><th>Result</th><th></th></tr>` +
@@ -1080,67 +1092,6 @@ function taskEligible(r, task) {
     && !(["design", "implement"].includes(task) && !mine)
     && !(task === "implement" && (!r.designApproved || r.prs.length));
 }
-
-function renderPipeline() {
-  if (!SNAP) return;
-  const rows = SNAP.issues.rows, stages = SNAP.issues.stages;
-  // Stage chips in workflow order.
-  const shown = stages;
-  if (!shown.some((s) => s.key === STAGE)) STAGE = (shown.find((s) => s.count) || shown[0])?.key;
-  $("#stage-chips").innerHTML = shown.map((s, i) =>
-    `${["approved", "tracker"].includes(s.key) ? '<span class="arrow">│</span>' : i ? '<span class="arrow">›</span>' : ""}<button data-stage="${s.key}" class="${s.count ? "" : "zero"}" aria-pressed="${s.key === STAGE}">${esc(s.label)} ${s.count}</button>`).join("");
-
-  const st = stages.find((s) => s.key === STAGE);
-  const items = rows.filter((r) => r.stage === STAGE);
-  const task = st && st.task;
-  const eligible = (r) => taskEligible(r, task);
-  const notes = {
-    triage: "Draft a classification and suggest changes using existing GitHub labels.",
-    scope: "Draft a recommendation for the maintainer's scope decision.",
-    "design-needed": "Draft a design proposal for the issue.",
-    ready: task === "design" ? "Draft a design before starting implementation." : "Ready for a contributor.",
-    "design-posted": "Select Review design on an issue to open the proposal and its GitHub discussion.",
-    "design-changes": "Draft a revision to the proposal.",
-    approved: "Read the approved design to start implementation.",
-    implementing: "The issue is in progress.",
-    "in-review": "The linked PR or issue is waiting for review.",
-    "ready-to-merge": "A linked PR passes the configured gates.",
-    "ready-for-human": "This issue is reserved for human implementation.",
-    blocked: "Waiting on another item.",
-    excluded: "These issues match this project's title exclusion pattern. Refresh to pick up changes made on GitHub.",
-    info: "Waiting for more information.",
-  };
-  $("#ip-note").textContent = notes[STAGE] || "";
-  const sel = items.filter(eligible);
-  $("#ip-tools").innerHTML = task && !["approve", "land", "implement"].includes(task) && sel.length
-    ? `<button id="ip-selected">${TASK_BTN[task]}: selected</button><button id="ip-next">${TASK_BTN[task]}: next 3</button><button class="primary" id="ip-all">${TASK_BTN[task]}: all ${sel.length}</button>` : "";
-  $("#ip-list").innerHTML = items.length ? items.map((r, i) => {
-    const j = ["approve", "land"].includes(task) ? null : latestIssueJob(r.number, task);
-    const ok = eligible(r);
-    const action = task === "land"
-      ? SNAP.prs.filter((p) => r.prs.includes(p.number) && ["ready", "needs-auth"].includes(p.verdict)).map((p) => `${ghLink(p.number, p.url)} ${landBtn(p)}`).join(" ")
-      : STAGE === "design-posted" || task === "implement"
-      ? `<button type="button" class="small ${STAGE === "design-posted" || ok ? "primary" : ""}" data-design="${r.number}">Review design</button>`
-      : ok && !(j && ACTIVE.includes(j.status)) ? `<button class="small" data-itask="${task}" data-num="${r.number}">${TASK_BTN[task]}</button>` : "";
-    return `<label class="ip-row">${ok && task !== "implement" ? `<input type="checkbox" value="${r.number}" ${j && ACTIVE.includes(j.status) ? "disabled" : ""}>` : "<span></span>"}
-      <span class="ord">${i + 1}.</span><span class="mono">${ghLink(r.number, r.url)}</span>
-      <span>${esc(r.title)}<div class="small muted">${kindPill(r.kind)} ${prioPill(r.priority, r.priorityRank)} ${r.areas.map(esc).join(" ")} ·
-        ${r.assignees.length ? "assigned " + esc(r.assignees.join(", ")) : "unassigned"} · quiet ${days(r.updatedAgeDays)}${r.prs.length ? " · PR " + r.prs.map((n) => "#" + n).join(", ") : ""}
-        ${r.flags.map((f) => `<span class="pill warn">${esc(f)}</span>`).join(" ")}</div></span>
-      <span style="white-space:nowrap">${j ? jobPill(j) + " " : ""}${action}</span></label>`;
-  }).join("") : `<div class="empty">Nothing in this stage.</div>`;
-
-  const run = async (nums) => startTask(task, nums);
-  if ($("#ip-selected")) {
-    $("#ip-selected").onclick = () => { const n = [...document.querySelectorAll("#ip-list input:checked")].map((c) => +c.value); n.length ? run(n) : showErr("Select at least one issue first."); };
-    $("#ip-next").onclick = () => run(sel.filter((r) => !latestIssueJob(r.number, task)).slice(0, 3).map((r) => r.number));
-    $("#ip-all").onclick = () => { if (confirm(`Draft ${task} for all ${sel.length} issue(s) in "${st.label}"? They run one at a time, ${CFG.agent === "claude" ? `up to $${CFG.max_budget_usd} each` : "using Codex"}. Nothing is posted.`)) run(sel.map((r) => r.number)); };
-  }
-}
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("#stage-chips button");
-  if (b) { STAGE = b.dataset.stage; store.set("triage-stage", STAGE); renderPipeline(); }
-});
 
 async function startTask(task, nums) {
   if (!nums.length) return showErr("Nothing eligible to run.");
@@ -1484,7 +1435,7 @@ async function openDesign(n) {
     try {
       const r = await api("/api/jobs", { task: "implement", issues: [n], digest: g.digest });
       if (r.skipped.length) throw new Error(r.skipped.map((s) => s.reason).join("; "));
-      showErr(""); el.hidden = true; el.dataset.job = ""; showTab("work"); showWorkSub("runs"); await loadJobs();
+      showErr(""); el.hidden = true; el.dataset.job = ""; showTab("work"); await loadJobs();
     } catch (er) { showErr("Implement failed to start: " + er.message); b.disabled = false; b.textContent = "Implement this design"; }
   };
   if (!d.approvable) return;
@@ -1585,8 +1536,7 @@ async function startReviews(body) {
     const r = await api("/api/jobs", body);
     const sk = r.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
     showErr(sk ? `Started ${r.created.length}. Skipped ${sk}` : "");
-    if ($("#p-inbox").hidden) showTab("work");
-    else toast(r.created.length ? "Review started. It appears under Agent working." : "No review started.");
+    toast(r.created.length ? `${r.created.length} review${r.created.length > 1 ? "s" : ""} started. Follow ${r.created.length > 1 ? "them" : "it"} under Agent runs.` : "No review started.");
     await loadJobs();
   } catch (e) { showErr("Could not start reviews: " + e.message); }
 }
@@ -1594,11 +1544,6 @@ $("#rv-all").onclick = () => {
   const n = CANDS.length;
   if (confirm(`Draft reviews for all ${n} PR(s) waiting on review? They run one at a time, ${CFG.agent === "claude" ? `up to $${CFG.max_budget_usd} each` : "using Codex"}. Nothing is posted.`))
     startReviews({ allWaiting: true });
-};
-$("#rv-selected").onclick = () => {
-  const prs = [...document.querySelectorAll("#cands input:checked")].map((c) => +c.value);
-  if (!prs.length) return showErr("Select at least one PR first.");
-  startReviews({ prs });
 };
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
@@ -1686,34 +1631,41 @@ async function load() {
     render(snap); showErr(""); loadChanges();
   } catch (e) { showErr("Could not load snapshot: " + e.message); }
 }
-let refreshRequest;
+// One refresh at a time per repository. A refresh started for another repository is not reused,
+// and its result is dropped if the user has switched away by the time it finishes.
+let refreshRequest = null, refreshRoute = "";
 function refresh() {
-  refreshRequest ??= refreshSnapshot().finally(() => { refreshRequest = null; });
+  if (!refreshRequest || refreshRoute !== PROJECT_ROUTE) {
+    refreshRoute = PROJECT_ROUTE;
+    const request = refreshSnapshot(PROJECT_ROUTE).finally(() => { if (refreshRequest === request) refreshRequest = null; });
+    refreshRequest = request;
+  }
   return refreshRequest;
 }
 
-async function refreshSnapshot() {
+async function refreshSnapshot(route) {
   const controls = [[$("#refresh"), "Refresh"], [$("#pr-recheck"), "Recheck queue"]];
   const previous = SNAP?.file;
   for (const [button] of controls) { button.disabled = true; button.textContent = "Refreshing…"; }
   try {
-    const r = await projectFetch("/api/refresh", { method: "POST", headers: { "X-Triage": "1" } });
+    const r = await fetch(route + "/api/refresh", { method: "POST", headers: { "X-Triage": "1" } });
     let body = await r.json();
     if (r.status === 409 && body.error === "refresh already running") {
       // A GitHub write starts a background refresh. Reuse it if it won the race.
       for (let attempt = 0; attempt < 15; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        const snapshot = await projectFetch("/api/snapshot", { cache: "no-store" });
+        const snapshot = await fetch(route + "/api/snapshot", { cache: "no-store" });
         if (!snapshot.ok) continue;
         const latest = await snapshot.json();
         if (latest.file && latest.file !== previous) { body = latest; break; }
       }
       if (body.error) throw new Error("A refresh is still running. Recheck in a moment.");
     } else if (!r.ok) throw new Error(body.error || r.statusText);
+    if (route !== PROJECT_ROUTE) return false;  // the user switched repositories meanwhile
     render(body); showErr(""); loadChanges();
     if (!$("#p-overview").hidden) loadPinnedIssues(true);
     return true;
-  } catch (e) { showErr("Refresh failed; showing the previous snapshot. " + e.message); }
+  } catch (e) { if (route === PROJECT_ROUTE) showErr("Refresh failed; showing the previous snapshot. " + e.message); }
   finally {
     for (const [button, label] of controls) { button.disabled = false; button.textContent = label; }
   }

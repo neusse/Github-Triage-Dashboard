@@ -32,7 +32,11 @@ async function loadProjectSwitcher() {
   select.add(new Option("Add repository…", "+"));
   select.onchange = () => {
     if (select.value === "+") { showTab("projects"); beginNewProject(); select.value = currentProject(); }
-    else if (select.value) switchProject(select.value);
+    else if (select.value) {
+      // Today shows items from every repository, each bound to its own; picking one repository goes to its Overview.
+      if (!$("#p-inbox").hidden) showTab("overview");
+      switchProject(select.value);
+    }
   };
 }
 
@@ -187,7 +191,6 @@ async function loadSchedule() {
       button.onclick = async () => {
         const id = button.dataset.scheduledDraft;
         showTab("work");
-        showWorkSub("runs");
         await loadJobs();
         OPEN_JOB = id;
         renderDraft(JOBS.find((job) => job.id === id));
