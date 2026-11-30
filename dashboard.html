@@ -821,13 +821,17 @@ function issueAction(r) {
   const job = ["approve", "land"].includes(task) ? null : latestIssueJob(r.number, task);
   const ok = taskEligible(r, task);
   const draft = JOBS.find((j) => j.target === "issue" && j.pr === r.number && j.status === "done");
-  const action = draft ? `<button type="button" class="small primary" data-open="${draft.id}">Open draft</button>`
+  // A draft for this stage's task is the next step. An older draft (the issue moved on since) stays reachable
+  // without hiding the stage's own action, such as Review design.
+  const current = draft && draft.type === task;
+  const stageAction = current ? `<button type="button" class="small primary" data-open="${draft.id}">Open draft</button>`
     : task === "land"
     ? SNAP.prs.filter((p) => r.prs.includes(p.number) && ["ready", "needs-auth"].includes(p.verdict)).map((p) => `${ghLink(p.number, p.url)} ${landBtn(p)}`).join(" ")
     : r.stage === "design-posted" || task === "implement"
     ? `<button type="button" class="small ${r.stage === "design-posted" || ok ? "primary" : ""}" data-design="${r.number}">Review design</button>`
     : ok && !(job && ACTIVE.includes(job.status)) ? `<button type="button" class="small" data-itask="${task}" data-num="${r.number}">${TASK_BTN[task]}</button>` : "";
-  return { task, ok, job, html: (job && !draft ? jobPill(job) + " " : "") + action };
+  const older = draft && !current ? `<button type="button" class="small" data-open="${draft.id}">Open ${esc(TASK_WORD[draft.type] || "")} draft</button>` : "";
+  return { task, ok, job, html: (job && !current ? jobPill(job) + " " : "") + [stageAction, older].filter(Boolean).join(" ") };
 }
 
 function renderIssues() {
@@ -1055,7 +1059,10 @@ function renderWork() {
   const drafts = JOBS.filter((j) => j.status === "done").length;
   setBadge("#b-work", active ? `${active} running` : drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : "",
     active ? "warn" : drafts ? "ok" : "");
-  const waiting = (SNAP ? SNAP.prs : []).filter((p) => CANDS.includes(p.number) && !latestJobFor(p.number, p.head));
+  // Match the server: only a running, drafted, or posted review of this head blocks another; failed ones can retry.
+  const blocksReview = (p) => JOBS.some((j) => (j.type || "review") === "review" && j.pr === p.number && j.head === p.head
+    && (ACTIVE.includes(j.status) || ["done", "posted"].includes(j.status)));
+  const waiting = (SNAP ? SNAP.prs : []).filter((p) => CANDS.includes(p.number) && !blocksReview(p));
   $("#rv-all").textContent = waiting.length ? `Draft reviews for ${waiting.length} waiting PR${waiting.length > 1 ? "s" : ""}` : "No PRs waiting on a review";
   $("#rv-all").disabled = !waiting.length;
   renderIssues();
