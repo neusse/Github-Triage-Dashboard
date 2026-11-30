@@ -31,25 +31,41 @@ body { margin: 0; background: var(--bg); color: var(--ink);
   font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
 a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
 code, .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+/* Layout: a fixed sidebar for navigation, the current view beside it */
+body { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 8px 14px; font-weight: 700; font-size: 15px; }
+nav.side { display: flex; flex-direction: column; gap: 1px; flex: 1; }
+.sidebar button[data-tab] { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
+  padding: 7px 10px; border-radius: 6px; color: var(--muted); font-weight: 600; }
+.sidebar button[data-tab]:hover { background: var(--mute-bg); color: var(--ink); }
+.sidebar button[data-tab][aria-selected="true"] { background: var(--info-bg); color: var(--ink); }
+.sidebar button[data-tab] .badge { margin-left: auto; }
+.sidebar button[data-tab][hidden] { display: none; }
+.nav-section { padding: 16px 10px 6px; display: grid; gap: 6px; }
+.nav-section label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.nav-section select { font: inherit; font-size: 12.5px; width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--ink); }
+.nav-foot { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; display: flex; gap: 6px; align-items: center; }
+.nav-foot button[data-tab] { flex: 1; }
+.content { min-width: 0; display: flex; flex-direction: column; }
 .top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-header { padding: 10px 20px 0; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; max-width: 1400px; margin: 0 auto; }
-header h1 { font-size: 17px; margin: 0; }
+header { padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+header h1 { font-size: 18px; margin: 0; }
+body[data-view="inbox"] .repo-meta, body[data-view="projects"] .repo-meta { display: none; }
 header .meta { color: var(--muted); font-size: 12.5px; }
 header .spacer { flex: 1; }
 button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
   border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button:disabled { opacity: .6; cursor: wait; }
-nav.tabs { display: flex; gap: 2px; overflow-x: auto; padding: 8px 20px 0; max-width: 1400px; margin: 0 auto; }
-nav.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
-  padding: 8px 14px 9px; color: var(--muted); white-space: nowrap; font-weight: 600; }
-nav.tabs button:hover { color: var(--ink); }
-nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px;
   font-size: 11.5px; background: var(--mute-bg); color: var(--muted); text-align: center; }
 .badge.bad { background: var(--bad-bg); color: var(--bad); } .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.ok { background: var(--ok-bg); color: var(--ok); }
-main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 40px; }
+main { width: 100%; max-width: 1600px; padding: 18px 24px 40px; flex: 1; }
+.activity-section { scroll-margin-top: var(--top-h, 80px); }
 .panel[hidden] { display: none; }
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 0 0 16px; }
 section > h2 { font-size: 14px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line);
@@ -85,9 +101,8 @@ section > h2 small { color: var(--muted); font-weight: 400; }
 .cand-head .num { font-size: 22px; font-weight: 700; }
 .cand-head .ttl { font-size: 17px; font-weight: 600; }
 .cand-meta { padding: 0 18px 12px; color: var(--muted); font-size: 12.5px; }
-.cand-body { display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(260px, 1fr); gap: 0; border-top: 1px solid var(--line); }
+.cand-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0; border-top: 1px solid var(--line); }
 .cand-body > div { padding: 14px 18px; }
-.cand-body > div + div { border-left: 1px solid var(--line); }
 .checklist { display: grid; gap: 6px; }
 .check { display: grid; grid-template-columns: 22px 80px 1fr; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 6px; }
 .check.ok { background: var(--ok-bg); } .check.no { background: var(--bad-bg); }
@@ -204,12 +219,7 @@ button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.small { font-size: 12px; padding: 2px 9px; }
 .note { font-size: 12px; color: var(--muted); }
 .err { background: var(--bad-bg); color: var(--bad); padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: none; }
-footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto; padding: 0 20px 30px; }
-@media (max-width: 760px) {
-  header, nav.tabs, main, footer { padding-left: 16px; padding-right: 16px; }
-  .cand-body { grid-template-columns: 1fr; } .cand-body > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .stat .big { font-size: 36px; }
-}
+footer { color: var(--muted); font-size: 12px; padding: 0 24px 24px; }
 
 .project-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 210px),1fr)); gap:12px; margin:12px 0; }
 .project-grid label { display:grid; gap:5px; font-size:14px; }
@@ -225,71 +235,97 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
 .workflow-checks { display:grid; gap:8px; margin:10px 0; }
 .schedule-run { border-top:1px solid var(--line); padding:10px 0; }
 
-.inbox-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 16px; padding:11px 16px; align-items:center; }
-.inbox-row + .inbox-row { border-top:1px solid var(--line); }
-.inbox-row > div { min-width:0; overflow-wrap:anywhere; }
-.inbox-row h3 { margin:2px 0; font-size:14px; font-weight:600; }
-.inbox-row p { margin:4px 0 0; }
-.inbox-row .inbox-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.inbox-link { display:inline-block; padding:4px 8px; border:1px solid var(--line); border-radius:5px; }
-#inbox-coverage:not(:empty) { padding:8px 16px; }
+.inbox-link { display:inline-block; padding:5px 12px; border:1px solid var(--line); border-radius:6px; }
 .inbox-target { background:var(--mute-bg); border-left:3px solid var(--accent); scroll-margin-top:130px; }
-@media (max-width:580px) { .inbox-row { grid-template-columns:1fr; } }
+
+/* Today: the queue on the left, the selected item on the right */
+#p-inbox:not([hidden]) { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0, 1fr); gap:16px; align-items:start; }
+.today-queue { margin:0; min-width:0; position:sticky; top:var(--top-h, 96px); max-height:calc(100vh - var(--top-h, 96px) - 24px); display:flex; flex-direction:column; }
+.today-queue > h2 select { font:inherit; font-size:12.5px; padding:2px 6px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); max-width:190px; }
+.today-status:empty { display:none; }
+.today-status { padding:8px 16px; border-bottom:1px solid var(--line); }
+#today-list { overflow-y:auto; flex:1; outline:none; }
+.today-group { padding:10px 16px 4px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:flex; gap:8px; align-items:baseline; }
+.today-group .badge { margin-left:0; }
+.q-row { display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; border-radius:0; background:none; padding:8px 16px 8px 13px; cursor:pointer; }
+.q-row:hover { background:var(--mute-bg); }
+.q-row[aria-selected="true"] { background:var(--info-bg); border-left-color:var(--accent); }
+.q-row .q-title { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.q-row .q-meta { display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.q-row.quiet .q-title { font-weight:400; color:var(--muted); }
+.today-keys { padding:8px 16px; border-top:1px solid var(--line); }
+kbd { font:11px "Cascadia Code", Consolas, monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; background:var(--bg); }
+.today-detail { min-width:0; }
+.today-landing { grid-column:1 / -1; margin:0; }
+.today-landing:empty { display:none; }
+.land-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.land-card { display:block; width:100%; text-align:left; border:0; border-radius:0; background:none; padding:12px 16px; cursor:pointer; }
+.land-card + .land-card { border-left:1px solid var(--line); }
+.land-card:hover { background:var(--mute-bg); }
+.land-card[aria-selected="true"] { background:var(--info-bg); }
+.land-card .land-title { display:flex; gap:8px; align-items:baseline; font-weight:600; }
+.land-card .land-title span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; }
+.land-card .gates { margin-top:6px; min-width:0; }
+.today-detail > section { margin-bottom:16px; }
+.today-detail .md-box { max-height:none; }
+.today-detail #draft { scroll-margin-top:var(--top-h, 96px); }
+.detail-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+.detail-meta { color:var(--muted); font-size:12.5px; margin:2px 0 0; }
+.caught-up { padding:40px 20px; text-align:center; color:var(--muted); }
+.caught-up b { display:block; font-size:16px; color:var(--ok); margin-bottom:4px; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:20; max-width:min(560px, calc(100vw - 32px));
+  background:var(--ink); color:var(--panel); padding:10px 16px; border-radius:8px; box-shadow:0 4px 18px rgba(0,0,0,.25); }
+#toast[hidden] { display:none; }
 </style>
 </head>
 <body>
-<div class="top">
-  <header>
-    <img src="/docs/assets/github-triage-dashboard-icon.svg" width="26" height="26" alt="">
-    <h1>GitHub triage</h1>
-    <label class="small" for="project-switch">Project</label>
-    <select id="project-switch" aria-label="Switch repository"><option>Loading projects…</option></select>
-    <span class="meta" id="repo"></span>
-    <span class="meta" id="mainsha"></span>
-    <span class="spacer"></span>
-    <span class="meta" id="stamp"></span>
-    <button id="theme" title="Toggle light/dark">◐</button>
-    <button class="primary" id="refresh">Refresh</button>
-  </header>
-  <nav class="tabs" role="tablist" id="tabs">
+<aside class="sidebar">
+  <div class="brand"><img src="/docs/assets/github-triage-dashboard-icon.svg" width="24" height="24" alt="">GitHub triage</div>
+  <nav class="side" role="tablist" aria-orientation="vertical" id="tabs">
+    <button role="tab" data-tab="inbox">Today<span class="badge" id="b-inbox"></span></button>
+    <div class="nav-section">
+      <label for="project-switch">Repository</label>
+      <select id="project-switch"><option>Loading projects…</option></select>
+    </div>
     <button role="tab" data-tab="overview">Overview</button>
-    <button role="tab" data-tab="inbox">Inbox<span class="badge" id="b-inbox"></span></button>
-    <button role="tab" data-tab="projects">Projects</button>
-    <button role="tab" data-tab="work">Work<span class="badge" id="b-work"></span></button>
-    <button role="tab" data-tab="changes">Changes<span class="badge" id="b-changes"></span></button>
-    <button role="tab" data-tab="reports">Triage reports</button>
     <button role="tab" data-tab="prs">PR queue<span class="badge" id="b-prs"></span></button>
     <button role="tab" data-tab="issues">Issues<span class="badge" id="b-issues"></span></button>
-    <button role="tab" data-tab="alerts">Alerts<span class="badge" id="b-alerts"></span></button>
-    <button role="tab" data-tab="decisions">Decisions<span class="badge" id="b-decisions"></span></button>
-    <button role="tab" data-tab="ci">CI &amp; rules<span class="badge" id="b-ci"></span></button>
+    <button role="tab" data-tab="work">Work<span class="badge" id="b-work"></span></button>
+    <button role="tab" data-tab="activity" title="Changes since your last look, alerts, CI runs, and branch rules">Activity<span class="badge" id="b-activity"></span></button>
+    <button role="tab" data-tab="reports">Triage reports</button>
   </nav>
+  <div class="nav-foot">
+    <button role="tab" data-tab="projects">Projects</button>
+    <button id="theme" title="Toggle light/dark" aria-label="Toggle light or dark theme">◐</button>
+  </div>
+</aside>
+<div class="content">
+<div class="top">
+  <header>
+    <h1 id="view-title">Today</h1>
+    <span class="meta repo-meta" id="repo"></span>
+    <span class="meta repo-meta" id="mainsha"></span>
+    <span class="spacer"></span>
+    <span class="meta repo-meta" id="stamp"></span>
+    <button class="primary repo-meta" id="refresh">Refresh</button>
+  </header>
 </div>
 
 <main>
   <div class="panel" id="p-inbox" hidden>
-    <section>
-      <h2>Cross-project inbox</h2>
-      <div class="filters">
-        <label for="inbox-project">Repository</label>
-        <select id="inbox-project"><option value="">All projects</option></select>
-        <button id="inbox-refresh">Refresh all repositories</button>
-        <span id="inbox-status" class="small muted" role="status"></span>
-      </div>
-      <div id="inbox-coverage" class="small"></div>
+    <section class="today-landing" id="today-landing" aria-label="Next pull request to land"></section>
+    <section class="today-queue" aria-label="Work that needs you">
+      <h2>Needs you <span class="toolbar">
+        <select id="inbox-project" aria-label="Filter by repository"><option value="">All repositories</option></select>
+        <button type="button" class="small" id="inbox-refresh" title="Fetch fresh data from GitHub for every repository">Refresh all</button></span></h2>
+      <div id="inbox-status" class="today-status small muted" role="status"></div>
+      <div id="inbox-coverage" class="today-status small"></div>
+      <div id="today-list" role="listbox" aria-label="Queue" tabindex="0"></div>
+      <div class="today-keys small muted"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open on GitHub · <kbd>r</kbd> refresh</div>
     </section>
-    <section>
-      <h2>Drafts waiting for review <span class="badge" id="inbox-draft-count"></span></h2>
-      <div id="inbox-drafts"></div>
-    </section>
-    <section>
-      <h2>Maintainer decisions <span class="badge" id="inbox-decision-count"></span></h2>
-      <div id="inbox-decisions"></div>
-    </section>
-    <section>
-      <h2>Failed and missed triage runs <span class="badge" id="inbox-run-count"></span><small>Last 7 days</small></h2>
-      <div id="inbox-runs"></div>
-    </section>
+    <div class="today-detail" id="today-detail" aria-live="polite">
+      <section id="today-info"></section>
+    </div>
   </div>
 
   <div class="panel" id="p-projects" hidden>
@@ -441,16 +477,6 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
     </div>
   </div>
 
-  <div class="panel" id="p-changes">
-    <section>
-      <h2>Changes <small class="chg-since"></small>
-        <span class="chg-ctl"><span class="seg" id="chg-filter">
-          <button data-f="all" aria-pressed="true">All</button><button data-f="pr">PRs</button><button data-f="issue">Issues</button></span>
-          Compare with <select id="chg-base"></select><button class="mark-seen">Mark all seen</button></span></h2>
-      <div id="chg-all"></div>
-    </section>
-  </div>
-
   <div class="panel" id="p-prs">
     <section>
       <h2>PR queue <small>Ready first, stacked PRs after their base</small>
@@ -475,20 +501,6 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
     </section>
   </div>
 
-  <div class="panel" id="p-alerts">
-    <section>
-      <h2>Alerts <small>label drift, unowned urgent work, stale waits, CI start failures</small></h2>
-      <div id="alerts"></div>
-    </section>
-  </div>
-
-  <div class="panel" id="p-decisions">
-    <section>
-      <h2>Maintainer decisions <small>issues marked for a decision</small></h2>
-      <div id="decisions"></div>
-    </section>
-  </div>
-
   <div class="panel" id="p-reports">
     <section>
       <h2>Scheduled triage reports <small id="rp-meta">the latest reports saved in the configured issue</small>
@@ -497,12 +509,23 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
     </section>
   </div>
 
-  <div class="panel" id="p-ci">
-    <section>
-      <h2 id="ci-heading">Workflow runs</h2>
+  <div class="panel" id="p-activity">
+    <section class="activity-section" id="act-changes">
+      <h2>Changes <span class="badge" id="b-changes"></span> <small class="chg-since"></small>
+        <span class="chg-ctl"><span class="seg" id="chg-filter">
+          <button data-f="all" aria-pressed="true">All</button><button data-f="pr">PRs</button><button data-f="issue">Issues</button></span>
+          Compare with <select id="chg-base"></select><button class="mark-seen">Mark all seen</button></span></h2>
+      <div id="chg-all"></div>
+    </section>
+    <section class="activity-section" id="act-alerts">
+      <h2>Alerts <span class="badge" id="b-alerts"></span> <small>label drift, unowned urgent work, stale waits, CI start failures</small></h2>
+      <div id="alerts"></div>
+    </section>
+    <section class="activity-section" id="act-ci">
+      <h2><span id="ci-heading">Workflow runs</span> <span class="badge" id="b-ci"></span></h2>
       <div class="pad" id="ci"></div>
     </section>
-    <section>
+    <section class="activity-section">
       <h2>Branch rules <small>GitHub protections and configured gates</small></h2>
       <div class="pad" id="rules"></div>
     </section>
@@ -511,15 +534,16 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
 <footer>
   Refresh and drafting only read from GitHub. Posting, publishing, and merge actions apply the changes you confirm.
 </footer>
+</div>
+<div id="toast" role="status" hidden></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let SNAP = null;
-const PROJECT_ROUTE = location.pathname.match(/^\/p\/[^/]+\/[^/]+/)?.[0] || "";
+// The active repository. Today can switch it in place, so read it at call time.
+let PROJECT_ROUTE = location.pathname.match(/^\/p\/[^/]+\/[^/]+/)?.[0] || "";
 const pageParams = new URLSearchParams(location.search);
-const inboxIssue = pageParams.get("issue");
-let inboxIssueShown = false;
 const projectFetch = (url, options) => fetch(PROJECT_ROUTE + url, options);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -532,27 +556,41 @@ $("#theme").onclick = () => {
   document.documentElement.dataset.theme = next; store.set("triage-theme", next);
 };
 
-// Tabs
-const TABS = ["overview", "inbox", "projects", "work", "changes", "reports", "prs", "issues", "alerts", "decisions", "ci"];
+// Views
+const TABS = ["inbox", "overview", "prs", "issues", "work", "activity", "reports", "projects"];
+// Older links name views that are now sections of Activity, or that Today replaced.
+const VIEW_ALIASES = { changes: "activity", alerts: "activity", ci: "activity", decisions: "inbox" };
+const VIEW_TITLES = { inbox: "Today", overview: "Overview", prs: "PR queue", issues: "Issues", work: "Work",
+  activity: "Activity", reports: "Triage reports", projects: "Projects" };
 function showTab(t, push = true) {
   let sub = null;
   if (t && t.includes(":")) { [t, sub] = t.split(":"); }
   if (sub && t === "work") setTimeout(() => showWorkSub(sub));  // e.g. #work:issues
+  const section = VIEW_ALIASES[t] === "activity" ? $("#act-" + t) : null;
+  t = VIEW_ALIASES[t] || t;
   if (!PROJECT_ROUTE && t !== "inbox") t = "projects";
   else if (!TABS.includes(t)) t = "overview";
   TABS.forEach((x) => { $("#p-" + x).hidden = x !== t; });
-  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
-  store.set("triage-tab", t);
+  // One draft editor is shared: it sits in Today's detail pane or at the top of Work.
+  const draft = $("#draft");
+  if (t === "inbox") $("#today-detail").append(draft);
+  else if (t === "work" && draft.parentElement !== $("#p-work")) $("#w-prs").before(draft);
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+  store.set("triage-tab-v2", t);
   if (t === "inbox") setTimeout(() => window.openInbox?.());
   if (t === "projects") setTimeout(() => window.loadProjectsPanel?.());
   if (t === "overview") setTimeout(() => loadPinnedIssues());
   if (t === "reports") setTimeout(() => loadReports());  // deferred: the renderer is defined later in this script
+  document.body.dataset.view = t;
+  $("#view-title").textContent = VIEW_TITLES[t];
+  document.title = VIEW_TITLES[t] + " · GitHub triage";
   if (push && location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
-  window.scrollTo(0, 0);
+  if (section) setTimeout(() => section.scrollIntoView());
+  else window.scrollTo(0, 0);
 }
-document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1), false));
-showTab(location.hash.slice(1) || store.get("triage-tab") || "overview", false);
+showTab(location.hash.slice(1) || store.get("triage-tab-v2") || "inbox", false);
 
 const VERDICT = {
   "ready": ["ok", "Ready (standing auth)", "var(--ok)"],
@@ -638,6 +676,30 @@ function prActions(p, showHelp = true) {
     ${showHelp && note ? `<div class="small muted pr-action-note">${note}</div>` : ""}`;
 }
 
+function prCardHtml(p) {
+  const ns = nextStep(p);
+  return `
+      <div class="cand-head"><span class="num">${ghLink(p.number, p.url)}</span><span class="ttl">${esc(p.title)}</span>${verdictPill(p, true)}</div>
+      <div class="cand-meta">by <b>${esc(p.author)}</b>${p.maintainerAuthor ? ' <span class="pill info">maintainer</span>' : ""}
+        · ${esc(p.size)} · ${p.commits} commits · head <code>${p.head.slice(0, 9)}</code>
+        ${p.closes.length ? "· closes " + p.closes.map((n) => "#" + n).join(", ") : "· no closing issue"}
+        · status <b>${esc((p.status || "none"))}</b> for ${days(p.statusAgeDays)} · next actor: <b>${esc(p.nextActor)}</b></div>
+      <div class="cand-body">
+        <div><div class="h3">Merge gate on the exact head</div><div class="checklist">
+          ${Object.entries(p.gates).map(([k, g]) => `<div class="check ${g.ok ? "ok" : "no"}"><span class="ic">${g.ok ? "✓" : "✗"}</span><span class="nm">${esc(GATE_NAMES[k])}</span><span class="tx">${esc(g.text)}</span></div>`).join("")}
+        </div>
+        ${p.lastReview ? `<div class="small muted" style="margin-top:10px">Last maintainer review: ${esc(p.lastReview.by)} (${esc(p.lastReview.state.toLowerCase())}) on <code>${esc(p.lastReview.commit)}</code>, ${ago(p.lastReview.at)}${p.lastReview.onHead ? ", this head" : ", an older head"}.</div>` : `<div class="small muted" style="margin-top:10px">No maintainer review yet.</div>`}
+        </div>
+        <div><div class="h3">What it needs</div>
+          ${p.blockers.length ? `<ul class="blk">${p.blockers.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : `<div>Nothing: every gate passes.</div>`}
+          ${p.mismatch.map((m) => `<div style="margin-top:6px"><span class="pill warn">${esc(m)}</span></div>`).join("")}
+          <div class="h3" style="margin-top:14px">Next step</div><div>${esc(ns.text)}</div>
+          ${ns.cmd ? `<div class="cmd mono">${esc(ns.cmd)}</div>` : ""}
+          <div style="margin-top:8px">${prActions(p, false)}</div>
+        </div>
+      </div>`;
+}
+
 function render(s) {
   if (SNAP && SNAP.repo !== s.repo) {
     BASE = null;
@@ -678,7 +740,6 @@ function render(s) {
   setBadge("#b-prs", prs.length, landable ? "ok" : "");
   setBadge("#b-issues", iss.length, highestPriority ? "bad" : "");
   setBadge("#b-alerts", s.alerts.length, s.alerts.length ? "warn" : "ok");
-  setBadge("#b-decisions", dec.length, dec.length ? "warn" : "");
   setBadge("#b-ci", s.ci.error ? "BLOCKED" : ciMain ? (ciMain.conclusion || ciMain.status) : "n/a", ciBad ? "bad" : "ok");
 
   // Stats
@@ -693,7 +754,7 @@ function render(s) {
       <div class="legend">${stack.map(([k, n]) => `<span><i style="background:${VERDICT[k][2]}"></i>${n} ${esc(VERDICT[k][1].toLowerCase())}</span>`).join("")}</div></button>`,
     `<button class="stat ${highestPriority ? "bad" : ""}" data-go="issues"><div class="big">${iss.length}</div><div class="lbl">Open issues</div>
       <div class="sub">${s.workflow.issuesEnabled ? `${unownedUrgent} urgent and unassigned` : "Issues disabled on GitHub"}</div></button>`,
-    `<button class="stat ${dec.length ? "warn" : ""}" data-go="decisions"><div class="big">${dec.length}</div><div class="lbl">Maintainer decisions pending</div>
+    `<button class="stat ${dec.length ? "warn" : ""}" data-go="inbox"><div class="big">${dec.length}</div><div class="lbl">Maintainer decisions pending</div>
       <div class="sub">oldest open ${days(Math.max(0, ...dec.map((i) => i.createdAgeDays || 0)))}</div></button>`,
     `<button class="stat ${s.alerts.length ? "warn" : "ok"}" data-go="alerts"><div class="big">${s.alerts.length}</div><div class="lbl">Alerts</div>
       <div class="sub">${[...new Set(s.alerts.map((a) => a.text.replace(/#?\d+/g, "N").replace(/\d+d/, "Nd")))].length} kinds</div></button>`,
@@ -704,31 +765,9 @@ function render(s) {
 
   // Top candidate
   const top = prs[0];
-  if (!top) { $("#candidate").innerHTML = `<h2>Top candidate</h2><div class="empty">No open pull requests.</div>`; }
-  else {
-    const ns = nextStep(top);
-    $("#candidate").innerHTML = `
-      <h2>Top candidate to land <small>first in the suggested landing order</small></h2>
-      <div class="cand-head"><span class="num">${ghLink(top.number, top.url)}</span><span class="ttl">${esc(top.title)}</span>${verdictPill(top, true)}</div>
-      <div class="cand-meta">by <b>${esc(top.author)}</b>${top.maintainerAuthor ? ' <span class="pill info">maintainer</span>' : ""}
-        · ${esc(top.size)} · ${top.commits} commits · head <code>${top.head.slice(0, 9)}</code>
-        ${top.closes.length ? "· closes " + top.closes.map((n) => "#" + n).join(", ") : "· no closing issue"}
-        · status <b>${esc((top.status || "none"))}</b> for ${days(top.statusAgeDays)} · next actor: <b>${esc(top.nextActor)}</b></div>
-      <div class="cand-body">
-        <div><div class="h3">Merge gate on the exact head</div><div class="checklist">
-          ${Object.entries(top.gates).map(([k, g]) => `<div class="check ${g.ok ? "ok" : "no"}"><span class="ic">${g.ok ? "✓" : "✗"}</span><span class="nm">${esc(GATE_NAMES[k])}</span><span class="tx">${esc(g.text)}</span></div>`).join("")}
-        </div>
-        ${top.lastReview ? `<div class="small muted" style="margin-top:10px">Last maintainer review: ${esc(top.lastReview.by)} (${esc(top.lastReview.state.toLowerCase())}) on <code>${esc(top.lastReview.commit)}</code>, ${ago(top.lastReview.at)}${top.lastReview.onHead ? ", this head" : ", an older head"}.</div>` : `<div class="small muted" style="margin-top:10px">No maintainer review yet.</div>`}
-        </div>
-        <div><div class="h3">What it needs</div>
-          ${top.blockers.length ? `<ul class="blk">${top.blockers.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : `<div>Nothing: every gate passes.</div>`}
-          ${top.mismatch.map((m) => `<div style="margin-top:6px"><span class="pill warn">${esc(m)}</span></div>`).join("")}
-          <div class="h3" style="margin-top:14px">Next step</div><div>${esc(ns.text)}</div>
-          ${ns.cmd ? `<div class="cmd mono">${esc(ns.cmd)}</div>` : ""}
-          <div style="margin-top:8px">${prActions(top, false)}</div>
-        </div>
-      </div>`;
-  }
+  $("#candidate").innerHTML = top
+    ? `<h2>Top candidate to land <small>first in the suggested landing order</small></h2>${prCardHtml(top)}`
+    : `<h2>Top candidate</h2><div class="empty">No open pull requests.</div>`;
 
   // Up next
   $("#upnext").innerHTML = prs.length > 1 ? prs.slice(1).map((p, i) => `
@@ -756,20 +795,6 @@ function render(s) {
     `<div class="row-item"><span class="pill ${a.kind === "ci" ? "bad" : "warn"}">${esc(a.kind)}</span>${a.number ? ghLink(a.number, a.url) : `<a href="${esc(a.url)}" target="_blank" rel="noopener">${a.kind === "ci" ? "actions" : "list"}</a>`}<span>${esc(a.text)}</span></div>`).join("")
     : `<div class="empty">No alerts.</div>`;
 
-  // Decisions
-  dec.sort((a, b) => (a.priority || "P9").localeCompare(b.priority || "P9") || b.createdAgeDays - a.createdAgeDays);
-  $("#decisions").innerHTML = dec.length ? dec.map((i) =>
-    `<div class="row-item${String(i.number) === inboxIssue ? " inbox-target" : ""}">${ghLink(i.number, i.url)}${prioPill(i.priority, i.priorityRank)}<span>${esc(i.title)}</span>
-     <span class="small muted">open ${days(i.createdAgeDays)} · quiet ${days(i.updatedAgeDays)} · ${i.comments} comments${i.decision ? " · decision" : ""}${i.statusRole === "needs-scope-review" ? " · scope review" : ""}${i.assignees.length ? " · " + esc(i.assignees.join(", ")) : ""}</span></div>`).join("")
-    : `<div class="empty">No pending decisions.</div>`;
-
-  if (inboxIssue && !inboxIssueShown && !$("#p-decisions").hidden) {
-    const target = $("#decisions .inbox-target");
-    if (target) {
-      inboxIssueShown = true;
-      target.scrollIntoView({ block: "center" });
-    }
-  }
   // Issues
   const fill = (sel, values) => {
     const el = $(sel), cur = el.value, first = el.options[0].outerHTML;
@@ -840,14 +865,18 @@ function chooseBase(latestFile) {
 
 async function loadChanges() {
   if (!SNAP || !SNAP.file) { CHG = null; renderChanges("This snapshot predates change tracking; press Refresh."); return; }
+  const route = PROJECT_ROUTE;
   try {
-    SNAPS = await (await projectFetch("/api/snapshots", { cache: "no-store" })).json();
+    const list = await (await projectFetch("/api/snapshots", { cache: "no-store" })).json();
+    if (route !== PROJECT_ROUTE) return;  // the user switched repositories meanwhile
+    SNAPS = list;
     const base = chooseBase(SNAP.file);
     if (base === SNAP.file) {
       CHG = { base: { file: base, generatedAt: SNAP.generatedAt }, changes: [], touchedPrs: [], touchedIssues: [] };
     } else {
       const r = await projectFetch("/api/changes?base=" + encodeURIComponent(base), { cache: "no-store" });
       const body = await r.json();
+      if (route !== PROJECT_ROUTE) return;
       if (!r.ok) throw new Error(body.error || r.statusText);
       CHG = body;
     }
@@ -905,12 +934,14 @@ function renderChanges(errMsg) {
 
   if (errMsg || !CHG) {
     const m = `<div class="empty">${esc(errMsg || "No change data.")}</div>`;
-    $("#chg-summary").innerHTML = m; $("#chg-all").innerHTML = m; setBadge("#b-changes", "–"); return;
+    $("#chg-summary").innerHTML = m; $("#chg-all").innerHTML = m; setBadge("#b-changes", "–"); setBadge("#b-activity", ""); return;
   }
   const groups = groupChanges(CHG.changes);
   const hi = groups.filter((g) => g.severity === 0).length;
   setBadge("#b-changes", groups.length, hi ? "bad" : groups.length ? "warn" : "ok");
+  setBadge("#b-activity", groups.length, hi ? "bad" : groups.length ? "warn" : "");
   if (!groups.length) {
+    setBadge("#b-activity", "");
     const m = `<div class="caught">✓ Nothing changed ${esc(since)}.</div>`;
     $("#chg-summary").innerHTML = m; $("#chg-all").innerHTML = m; return;
   }
@@ -943,14 +974,17 @@ const api = async (path, body) => {
   const r = await projectFetch(path, { method: "POST", headers: { "X-Triage": "1", "X-Triage-Repo": SNAP?.repo || "", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
+  if (path !== "/api/markdown") window.todayChanged?.();  // a confirmed write may change what needs you
   return j;
 };
 const dur = (a, b) => { if (!a) return ""; const s = ((b ? new Date(b) : Date.now()) - new Date(a)) / 1000; return s < 90 ? Math.round(s) + "s" : Math.round(s / 60) + " min"; };
 
 async function loadJobs() {
+  const route = PROJECT_ROUTE;
   try {
     const query = OPEN_JOB ? "?include=" + encodeURIComponent(OPEN_JOB) : "";
     const r = await (await projectFetch("/api/jobs" + query, { cache: "no-store" })).json();
+    if (route !== PROJECT_ROUTE) return;
     if (SNAP && r.repo !== SNAP.repo) await load();
     JOBS = r.jobs; CANDS = r.candidates; CFG = r.config; ICFG = r.implConfig || {}; VIEWER = r.viewer || "";
     // The page loads its code once; when the dashboard is updated, reload so no stale buttons stay on screen.
@@ -1039,6 +1073,14 @@ function renderWork() {
   if (OPEN_JOB) renderDraft(JOBS.find((j) => j.id === OPEN_JOB));
 }
 
+const stageTask = (r) => SNAP?.issues.stages.find((s) => s.key === r.stage)?.task || null;
+function taskEligible(r, task) {
+  const mine = !r.assignees.length || r.assignees.some(authoredByUs);
+  return Boolean(task) && !["approve", "land"].includes(task)
+    && !(["design", "implement"].includes(task) && !mine)
+    && !(task === "implement" && (!r.designApproved || r.prs.length));
+}
+
 function renderPipeline() {
   if (!SNAP) return;
   const rows = SNAP.issues.rows, stages = SNAP.issues.stages;
@@ -1051,10 +1093,7 @@ function renderPipeline() {
   const st = stages.find((s) => s.key === STAGE);
   const items = rows.filter((r) => r.stage === STAGE);
   const task = st && st.task;
-  const mine = (r) => !r.assignees.length || r.assignees.some(authoredByUs);
-  const eligible = (r) => task && !["approve", "land"].includes(task)
-    && !(["design", "implement"].includes(task) && !mine(r))
-    && !(task === "implement" && (!r.designApproved || r.prs.length));
+  const eligible = (r) => taskEligible(r, task);
   const notes = {
     triage: "Draft a classification and suggest changes using existing GitHub labels.",
     scope: "Draft a recommendation for the maintainer's scope decision.",
@@ -1546,7 +1585,9 @@ async function startReviews(body) {
     const r = await api("/api/jobs", body);
     const sk = r.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
     showErr(sk ? `Started ${r.created.length}. Skipped ${sk}` : "");
-    showTab("work"); await loadJobs();
+    if ($("#p-inbox").hidden) showTab("work");
+    else toast(r.created.length ? "Review started. It appears under Agent working." : "No review started.");
+    await loadJobs();
   } catch (e) { showErr("Could not start reviews: " + e.message); }
 }
 $("#rv-all").onclick = () => {
@@ -1622,15 +1663,27 @@ function showErr(msg) { const e = $("#err"); e.textContent = msg; e.style.displa
 
 function showPrResult(message) {
   $("#pr-queue-status").textContent = message;
-  if ($("#p-prs").hidden) alert(message);
+  if ($("#p-prs").hidden) toast(message);
+}
+
+let toastTimer;
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message; el.hidden = !message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
 }
 
 async function load() {
+  const route = PROJECT_ROUTE;
   try {
     const r = await projectFetch("/api/snapshot", { cache: "no-store" });
+    if (route !== PROJECT_ROUTE) return;
     if (r.status === 404) return refresh();
     if (!r.ok) throw new Error(await r.text());
-    render(await r.json()); showErr(""); loadChanges();
+    const snap = await r.json();
+    if (route !== PROJECT_ROUTE) return;  // the user switched repositories meanwhile
+    render(snap); showErr(""); loadChanges();
   } catch (e) { showErr("Could not load snapshot: " + e.message); }
 }
 let refreshRequest;
@@ -1670,6 +1723,19 @@ async function refreshSnapshot() {
 async function recheckQueue() {
   if (await refresh()) $("#pr-queue-status").textContent = "Queue rechecked against GitHub.";
 }
+// Switch the active repository without reloading the page. Today uses this when you select
+// an item from another repository, and so does the header selector.
+async function switchProject(repo) {
+  if (!repo || PROJECT_ROUTE.slice(3).toLowerCase() === repo.toLowerCase()) return;
+  PROJECT_ROUTE = "/p/" + repo;
+  history.replaceState(null, "", PROJECT_ROUTE + "/" + location.hash);
+  clearTimeout(POLL);
+  REPORTS_LOADED_AT = 0;
+  window.projectSwitched?.();
+  await load();
+  if (PROJECT_ROUTE === "/p/" + repo) await loadJobs();
+}
+
 $("#refresh").onclick = refresh;
 $("#pr-recheck").onclick = recheckQueue;
 setInterval(updateStamp, 30000);
@@ -1677,6 +1743,6 @@ if (PROJECT_ROUTE) load().then(loadJobs);
 </script>
 <script src="/workflow-editor.js"></script>
 <script src="/projects.js"></script>
-<script src="/inbox.js"></script>
+<script src="/today.js"></script>
 </body>
 </html>

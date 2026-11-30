@@ -28,4 +28,4 @@ For named zones, enter `UTC` or an IANA name such as `America/Los_Angeles`. If t
 
 The run history shows candidates, drafts, skipped items, and errors. Use **Open draft** to review the proposed text or inspect a PR review’s commit. Passes that find no work still appear in history.
 
-Keep the dashboard running to start scheduled passes. An enabled slot is missed if an automatic pass does not start within five minutes of its scheduled time. Missed slots appear in **Inbox** for seven days. The dashboard skips past slots on startup and excludes paused periods from missed-run accounting. A manual pass is recorded separately and leaves the original slot’s status in history.
+Keep the dashboard running to start scheduled passes. An enabled slot is missed if an automatic pass does not start within five minutes of its scheduled time. Missed slots appear in **Today** for seven days. The dashboard skips past slots on startup and excludes paused periods from missed-run accounting. A manual pass is recorded separately and leaves the original slot’s status in history.

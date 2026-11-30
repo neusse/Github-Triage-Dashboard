@@ -1,10 +1,10 @@
 // Project selection and setup use the registry; schedules and drafts use the selected worker.
-const currentProject = PROJECT_ROUTE.slice(3);
+const currentProject = () => PROJECT_ROUTE.slice(3);
 const projectForm = $("#project-form");
 const projectWorkflow = createWorkflowEditor(document);
 const splitList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
 let editingProject = null;
-let adding = !currentProject;
+let adding = !currentProject();
 let panelLoaded = false;
 let schedulePoll;
 let scheduleBusy = false;
@@ -26,13 +26,13 @@ async function loadProjectSwitcher() {
   const select = $("#project-switch");
   select.replaceChildren();
   for (const project of projects) {
-    select.add(new Option(project.repo, project.repo, false, project.repo.toLowerCase() === currentProject.toLowerCase()));
+    select.add(new Option(project.repo, project.repo, false, project.repo.toLowerCase() === currentProject().toLowerCase()));
   }
   if (!projects.length) select.add(new Option("No projects saved", ""));
   select.add(new Option("Add repository…", "+"));
   select.onchange = () => {
-    if (select.value === "+") { showTab("projects"); beginNewProject(); select.value = currentProject; }
-    else if (select.value) location.assign("/p/" + select.value + "/");
+    if (select.value === "+") { showTab("projects"); beginNewProject(); select.value = currentProject(); }
+    else if (select.value) switchProject(select.value);
   };
 }
 
@@ -58,7 +58,7 @@ function fillProject(profile) {
   $("#project-label-info").textContent = repo ? "" : "Save the repository before checking labels.";
   $("#project-runs").hidden = !repo;
   $("#project-message").textContent = "";
-  $("#project-add").textContent = adding && currentProject ? "Back to this project" : "Add repository";
+  $("#project-add").textContent = adding && currentProject() ? "Back to this project" : "Add repository";
 }
 
 function beginNewProject() {
@@ -76,7 +76,7 @@ window.loadProjectsPanel = async function () {
     return;
   }
   try {
-    const { profile } = await registry("/api/project-config?repo=" + encodeURIComponent(currentProject));
+    const { profile } = await registry("/api/project-config?repo=" + encodeURIComponent(currentProject()));
     if (adding) return;
     fillProject(profile);
     panelLoaded = true;
@@ -85,7 +85,7 @@ window.loadProjectsPanel = async function () {
 };
 
 $("#project-add").onclick = () => {
-  if (adding && currentProject) {
+  if (adding && currentProject()) {
     adding = panelLoaded = false;
     window.loadProjectsPanel();
   } else beginNewProject();
@@ -112,7 +112,7 @@ projectForm.onsubmit = async (event) => {
         max_prs: Number($("#schedule-max-prs").value)
       }
     });
-    if (adding || profile.repo.toLowerCase() !== currentProject.toLowerCase()) {
+    if (adding || profile.repo.toLowerCase() !== currentProject().toLowerCase()) {
       location.assign("/p/" + profile.repo + "/#projects");
       return;
     }
@@ -203,7 +203,7 @@ async function runTriagePass(lane) {
   $("#schedule-run-issues").disabled = $("#schedule-run-prs").disabled = true;
   try {
     const response = await projectFetch("/api/schedule/run", {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Triage": "1", "X-Triage-Repo": currentProject },
+      method: "POST", headers: { "Content-Type": "application/json", "X-Triage": "1", "X-Triage-Repo": currentProject() },
       body: JSON.stringify({ lane })
     });
     const result = await response.json();
@@ -212,6 +212,14 @@ async function runTriagePass(lane) {
   } catch (error) { $("#project-message").textContent = error.message; }
   finally { scheduleBusy = false; loadSchedule(); }
 }
+
+// The page switched repositories in place: forget the loaded settings and follow it in the selector.
+window.projectSwitched = () => {
+  panelLoaded = adding = false;
+  clearTimeout(schedulePoll);
+  $("#project-switch").value = currentProject();
+  if (!$("#p-projects").hidden) window.loadProjectsPanel();
+};
 
 $("#schedule-run-issues").onclick = () => runTriagePass("issues");
 $("#schedule-run-prs").onclick = () => runTriagePass("prs");

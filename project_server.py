@@ -317,7 +317,7 @@ def serve(port: int, show_browser: bool):
                     repo = (mapping(json.loads(raw or b"{}"), "label request").get("repo", "") if method == "POST"
                             else query.get("repo", [""])[0])
                     return self.respond(200, projects.labels(repo, create=method == "POST"))
-                if path in ("/vendor/marked.min.js", "/vendor/purify.min.js", "/projects.js", "/inbox.js",
+                if path in ("/vendor/marked.min.js", "/vendor/purify.min.js", "/projects.js", "/today.js",
                             "/workflow-editor.js") and method == "GET":
                     return self.send(200, (ROOT / path.lstrip("/")).read_bytes(), "text/javascript; charset=utf-8")
                 if path == "/docs/assets/github-triage-dashboard-icon.svg" and method == "GET":

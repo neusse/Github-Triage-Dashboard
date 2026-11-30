@@ -8,6 +8,7 @@ from pathlib import Path
 
 from project_config import ROOT, parse_project, read_config
 from scheduled_triage import INBOX_HISTORY, UTC, missed_slots
+from work_queue import ACTIVE, LANDABLE, has_review_job, review_candidates
 
 FRESH_FOR = dt.timedelta(minutes=20)
 ID_RE = re.compile(r"[0-9a-f]{12}")
@@ -37,7 +38,7 @@ def run_items(repo: str, profile: dict, state: dict, now: dt.datetime):
 
 def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now(UTC)
-    drafts, decisions, runs, projects = [], [], [], []
+    drafts, decisions, runs, projects, prs, running, landing = [], [], [], [], [], [], []
     for profile in profiles:
         project = parse_project({"repo": profile["repo"]})
         repo = project.repo
@@ -45,6 +46,26 @@ def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None
         work = root / "work" / project.storage_path
         coverage = {"repo": repo, "snapshotAt": None, "stale": True, "error": ""}
         projects.append(coverage)
+
+        jobs = []
+        for file in (work / "jobs").glob("*/job.json"):
+            if not ID_RE.fullmatch(file.parent.name):
+                continue
+            try:
+                job = read_config(file)
+            except (OSError, ValueError):
+                coverage["error"] = coverage["error"] or "Some local draft records could not be read."
+                continue
+            if job.get("id") != file.parent.name:
+                continue
+            jobs.append(job)
+            item = {"repo": repo, "id": job["id"], "number": job["pr"], "title": job["title"],
+                    "type": job.get("type", "review"), "agent": job.get("agent"), "url": job.get("url"),
+                    "detail": job.get("summary") or "", "at": job.get("finished") or job.get("created") or ""}
+            if job.get("status") == "done" and not job.get("dismissed"):
+                drafts.append(item)
+            elif job.get("status") in ACTIVE:
+                running.append({**item, "status": job["status"], "at": job.get("started") or job.get("created") or ""})
 
         try:
             snap = read_config(snapshot_path)
@@ -61,20 +82,22 @@ def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None
                                       "url": issue["url"], "status": issue.get("status"), "priority": issue.get("priority"),
                                       "priorityRank": issue.get("priorityRank"), "assignees": issue.get("assignees", []),
                                       "at": issue.get("updatedAt") or ""})
+            if snap.get("prs"):  # the snapshot lists PRs in suggested landing order
+                top = snap["prs"][0]
+                landing.append({"repo": repo, "number": top["number"], "title": top["title"], "url": top["url"],
+                                "author": top.get("author"), "verdict": top.get("verdict"), "head": top["head"],
+                                "gates": {k: g.get("ok", False) for k, g in top.get("gates", {}).items()},
+                                "blockers": top.get("blockers", [])[:2], "open": len(snap["prs"])})
+            waiting = {p["number"] for p in review_candidates(snap)} if "prs" in snap else set()
+            for p in snap.get("prs", []):
+                action = ("land" if p.get("verdict") in LANDABLE
+                          else "review" if p["number"] in waiting and not has_review_job(jobs, p) else None)
+                if action:
+                    prs.append({"repo": repo, "number": p["number"], "title": p["title"], "url": p["url"],
+                                "author": p.get("author"), "action": action, "verdict": p.get("verdict"),
+                                "head": p["head"], "detail": (p.get("blockers") or [""])[0],
+                                "at": p.get("updatedAt") or ""})
 
-        for file in (work / "jobs").glob("*/job.json"):
-            if not ID_RE.fullmatch(file.parent.name):
-                continue
-            try:
-                job = read_config(file)
-            except (OSError, ValueError):
-                coverage["error"] = coverage["error"] or "Some local draft records could not be read."
-                continue
-            if job.get("status") != "done" or job.get("dismissed") or job.get("id") != file.parent.name:
-                continue
-            drafts.append({"repo": repo, "id": job["id"], "number": job["pr"], "title": job["title"],
-                           "type": job.get("type", "review"), "agent": job.get("agent"), "url": job.get("url"),
-                           "detail": job.get("summary") or "", "at": job.get("finished") or job.get("created") or ""})
         try:
             runs.extend(run_items(repo, profile, read_config(work / "schedule.json"), now))
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -84,5 +107,7 @@ def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None
     by_date = lambda item: timestamp(item["at"]) or earliest
     drafts.sort(key=by_date, reverse=True)
     runs.sort(key=by_date, reverse=True)
+    running.sort(key=by_date, reverse=True)
     decisions.sort(key=lambda item: (item["priorityRank"] is None, item["priorityRank"] or 0, by_date(item)))
-    return {"drafts": drafts, "decisions": decisions, "runs": runs, "projects": projects}
+    return {"drafts": drafts, "decisions": decisions, "runs": runs, "prs": prs, "running": running,
+            "landing": landing, "projects": projects}
