@@ -25,8 +25,11 @@ async function loadJobs() {
   const route = PROJECT_ROUTE;
   try {
     const query = OPEN_JOB ? "?include=" + encodeURIComponent(OPEN_JOB) : "";
-    const r = await (await projectFetch("/api/jobs" + query, { cache: "no-store" })).json();
+    const response = await projectFetch("/api/jobs" + query, { cache: "no-store" });
+    const r = await response.json().catch(() => ({}));
     if (route !== PROJECT_ROUTE) return;
+    // While a worker restarts the registry answers with an error; keep the last good job list.
+    if (!response.ok || !Array.isArray(r.jobs)) throw new Error(r.error || response.statusText);
     if (SNAP && r.repo !== SNAP.repo) await load();
     JOBS = r.jobs; CANDS = r.candidates; CFG = r.config; ICFG = r.implConfig || {}; VIEWER = r.viewer || "";
     // The page loads its code once; when the dashboard is updated, reload so no stale buttons stay on screen.
