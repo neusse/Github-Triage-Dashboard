@@ -326,3 +326,16 @@ class PostDesignTest(unittest.TestCase):
                 result = jobs.post_issue(job["id"], "Design proposal for #7", {})
         self.assertEqual(result["posted"]["actions"], ["comment", f"status → {review}"])
         self.assertIn(["issue", "edit", "7", "-R", "Team/Example", "--add-label", review, "--remove-label", needed], edits)
+
+
+class JobTreeTest(unittest.TestCase):
+    @unittest.skipUnless(jobs.os.name == "nt", "the short worktree root is Windows-only")
+    def test_windows_worktrees_leave_room_for_deep_build_paths(self):
+        # The path that broke: cargo builds nng-sys through CMake, and MSBuild's tracker writes here.
+        deepest = ("target/debug/build/nng-sys-40edf541af25d693/out/build/CMakeFiles/3.24.0-rc1/"
+                   "CompilerIdC/Debug/CompilerIdC.tlog/link-cvtres.read.1.tlog")
+        with patch.object(jobs, "WORK", Path("C:/Users/someone/Github-Triage-Dashboard/work/owner-example-org/repo-example-repository")):
+            tree = jobs.job_tree("0047232683c2")
+            self.assertNotEqual(tree, jobs.JOBS_DIR / "0047232683c2" / "tree")
+            self.assertEqual(tree, jobs.job_tree("0047232683c2"))
+            self.assertLess(len(str(tree / deepest)), 240)

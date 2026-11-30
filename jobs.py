@@ -10,6 +10,7 @@ Safety model
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -147,6 +148,20 @@ def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict 
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(args[:4])} failed: {(p.stderr or p.stdout).strip()[:600]}")
     return p.stdout
+
+
+def job_tree(jid: str) -> Path:
+    """Where a job's git worktree lives.
+
+    On Windows it sits under a short folder: work/owner-…/repo-…/jobs/<id>/tree/ plus a build's own nesting
+    (cargo's target/…/out/build/CMakeFiles/…) passes the 260-character path limit, and MSBuild's file
+    tracker then fails, so CMake reports "No CMAKE_C_COMPILER could be found" for any C dependency.
+    """
+    if os.name != "nt":
+        return JOBS_DIR / jid / "tree"
+    root = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "gtd" / hashlib.sha1(str(WORK.resolve()).encode()).hexdigest()[:8]
+    root.mkdir(parents=True, exist_ok=True)
+    return root / jid
 
 
 # ------------------------------------------------------------------ job store
@@ -317,7 +332,7 @@ def review_policies(ctx: Path, commit: str) -> str:
 
 def prepare(job: dict) -> tuple[Path, Path, dict]:
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     (ctx / "issues").mkdir(exist_ok=True)
     n, head, base = job["pr"], job["head"], job["base"]
@@ -519,7 +534,7 @@ def _free_branch(branch: str, jid: str) -> None:
 def prepare_implement(job: dict) -> tuple[Path, Path, dict]:
     """Worktree from the target base branch, with the approved design and issue context."""
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     ensure_repo()
     base_branch = T.base_branch()
@@ -664,7 +679,7 @@ def run_gate(jid: str, tree: Path) -> list[dict]:
 
 
 def remove_impl_tree(job: dict) -> None:
-    tree = JOBS_DIR / job["id"] / "tree"
+    tree = job_tree(job["id"])
     if tree.exists():
         run(["git", "worktree", "remove", "--force", str(tree)], cwd=REPO_DIR, check=False)
         shutil.rmtree(tree, ignore_errors=True)
@@ -685,7 +700,7 @@ def publish_impl(jid: str, title: str, body: str, opts: dict) -> dict:
     if job.get("type") != "implement" or job["status"] != "done":
         raise ValueError(f"job is {job['status']}; only a finished implementation can be published")
     facts = job.get("facts") or {}
-    tree = JOBS_DIR / jid / "tree"
+    tree = job_tree(jid)
     if not tree.exists():
         raise ValueError("the working tree is gone; run the implementation again")
     title, body = (title or "").strip(), (body or "").strip()
@@ -809,7 +824,7 @@ def post_blocker(jid: str, body: str, opts: dict) -> dict:
 
 def prepare_issue(job: dict) -> tuple[Path, Path, dict]:
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     main_sha = ""
     if T.base_branch():
