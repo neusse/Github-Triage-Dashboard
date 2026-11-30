@@ -88,7 +88,7 @@ function renderStopped(j, el) {
     <div class="pad">
       ${posted ? `<div class="note">Blocker posted ${ago(j.posted.at)} by ${esc(j.posted.by)}: ${esc(j.posted.actions.join(", "))}. <a href="${esc(j.posted.url)}" target="_blank" rel="noopener">Open on GitHub</a></div>` : ""}
       <h3 class="small">Why the agent stopped</h3>
-      <div class="design-body md-box" style="max-height:420px">${md(j.explanation || "")}</div>
+      <div class="design-body md-box">${md(j.explanation || "")}</div>
       <h3 class="small" style="margin-top:14px">Comment for the issue ${posted ? "" : "(edit before posting)"}</h3>
       ${mdEditor(j.body, posted)}
       ${posted ? "" : `<div class="draft-bar">
@@ -132,7 +132,7 @@ function renderImpl(j, el) {
       <h3 class="small">Commits</h3>
       <ul class="small mono">${(b.commits || []).map((c) => `<li>${c.sha.slice(0, 9)} ${esc(c.subject)}</li>`).join("")}</ul>
       <details><summary class="small">Diff stat</summary><pre class="small">${esc(b.diffStat || "")}</pre></details>
-      <details id="impl-diff"><summary class="small">Full diff</summary><pre class="small" style="max-height:480px;overflow:auto">loading…</pre></details>
+      <details id="impl-diff"><summary class="small">Full diff</summary><div class="small" style="margin:4px 0"><a href="${esc(PROJECT_ROUTE + "/api/jobs/" + j.id + "/diff")}" target="_blank" rel="noopener">Open diff in a new tab ↗</a> · long diffs scroll inside this box</div><pre class="small diff-box">loading…</pre></details>
       <label class="small" style="display:block;margin-top:10px">PR title <input id="dr-title" style="width:100%" value="${esc(j.prTitle || "")}" ${posted ? "readonly" : ""}></label>
       ${mdEditor(j.body, posted)}
       ${posted ? "" : `<div class="draft-bar">
