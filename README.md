@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/assets/github-triage-dashboard-badges.svg" alt="Python 3.11 or newer · Runs locally · BSD 3-Clause"></p>
 
-The dashboard runs on your computer. Its Inbox brings together drafts awaiting review, maintainer decisions, and failed or missed triage runs. Codex or Claude Code can prepare drafts for you to review before posting.
+The dashboard runs on your computer. Its Today view brings together drafts awaiting review, PRs ready to land or waiting on a review, maintainer decisions, and failed or missed triage runs, with each item open beside the queue. Codex or Claude Code can prepare drafts for you to review before posting.
 
 ## Quickstart
 
@@ -25,7 +25,7 @@ Open [the local dashboard](http://127.0.0.1:8765) and select **Projects → Add 
 
 - [Getting started](docs/getting-started.md) for setup and your first draft.
 - [Project configuration](docs/configuration.md) for labels, review rules, merge settings, and agents.
-- [Workflow guide](docs/workflows.md) for issues, PRs, drafts, and the Inbox.
+- [Workflow guide](docs/workflows.md) for issues, PRs, drafts, and the Today view.
 - [Scheduled triage](docs/scheduled-triage.md) for enabling repeat runs and reviewing their results.
 - [Development and CLI reference](docs/development.md) for commands, storage, and tests.
 

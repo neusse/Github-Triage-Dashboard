@@ -23,6 +23,7 @@ from pathlib import Path, PurePosixPath
 
 import triage as T
 from project_config import read_config, target_config
+from work_queue import ACTIVE, has_review_job, review_candidates  # noqa: F401  (re-exported for triage.py)
 
 HERE = Path(__file__).resolve().parent
 WORK = T.WORKDIR
@@ -43,7 +44,6 @@ ALLOWED_TOOLS = ["Read", "Grep", "Glob",
 DENIED_TOOLS = ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(gh:*)",
                 "Bash(git push:*)", "Bash(git commit:*)", "Bash(git checkout:*)", "Bash(git reset:*)",
                 "Bash(curl:*)", "Bash(rm:*)"]
-ACTIVE = ("queued", "preparing", "running", "gating")
 
 
 IMPL_DEFAULTS = {
@@ -170,14 +170,6 @@ def recover() -> None:
 
 # ------------------------------------------------------------- candidates
 
-def review_candidates(snap: dict) -> list[dict]:
-    """Open, non-draft PRs without a clean review of the current head."""
-    return [p for p in snap["prs"] if not p["draft"] and not p.get("reviewCurrent")
-            and (p.get("statusRole") != "waiting-on-author"
-                 or (p.get("lastReview") and not p["lastReview"]["onHead"]))
-            and p["stackedOn"] is None]
-
-
 def enqueue(prs: list[int], force: bool = False) -> dict:
     snap = json.loads((T.SNAPDIR / "latest.json").read_text(encoding="utf-8"))
     by_num = {p["number"]: p for p in snap["prs"]}
@@ -191,9 +183,7 @@ def enqueue(prs: list[int], force: bool = False) -> dict:
         if p["draft"]:
             skipped.append({"pr": n, "reason": "draft"})
             continue
-        dup = next((j for j in existing if j.get("type", "review") == "review" and j["pr"] == n
-                    and j["head"] == p["head"] and j["base"] == p["base"]
-                    and j["status"] in ACTIVE + ("done", "posted")), None)
+        dup = next((j for j in existing if has_review_job([j], p)), None)
         if dup and (not force or dup["status"] in ACTIVE):
             skipped.append({"pr": n, "reason": f"already {dup['status']} for this head (job {dup['id']})"})
             continue

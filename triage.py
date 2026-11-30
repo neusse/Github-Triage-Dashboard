@@ -705,6 +705,16 @@ def pinned_issues() -> list[dict]:
     return issues
 
 
+def issue_detail(n: int, last_comments: int = 3) -> dict:
+    """The description and latest comments of one issue, for the Today detail pane."""
+    issue = gh_json(["issue", "view", str(n), "--repo", REPO, "--json", "number,title,url,body,author,state,comments"])
+    comments = [{"by": (c.get("author") or {}).get("login", ""), "at": c.get("createdAt"), "url": c.get("url"),
+                 "body": c.get("body", "")} for c in issue.get("comments", [])]
+    return {"number": issue["number"], "title": issue["title"], "url": issue["url"], "state": issue["state"],
+            "author": (issue.get("author") or {}).get("login", ""), "body": issue.get("body", ""),
+            "commentCount": len(comments), "comments": comments[-last_comments:]}
+
+
 def triage_reports() -> dict:
     n = reports_issue()
     if not n:
@@ -1048,7 +1058,7 @@ class Handler(BaseHTTPRequestHandler):
                 viewer = ""
             visible = [j for j in jobs.list_jobs() if not j.get("dismissed")]
             recent = visible[:100] + [j for j in visible[100:] if j["id"] == include]
-            ui_files = ("dashboard.html", "projects.js", "inbox.js", "workflow-editor.js")
+            ui_files = ("dashboard.html", "projects.js", "today.js", "workflow-editor.js")
             body = {"repo": REPO, "jobs": recent,
                     "candidates": [p["number"] for p in jobs.review_candidates(snap)],
                     "config": jobs.config(), "implConfig": jobs.impl_config(),
@@ -1056,6 +1066,18 @@ class Handler(BaseHTTPRequestHandler):
                     "uiVersion": str(max((HERE / name).stat().st_mtime_ns for name in ui_files)),
                     "snapshotAt": snap.get("generatedAt")}  # the page reloads the snapshot when this moves
             return self._send(200, json.dumps(body).encode(), "application/json")
+        m = re.fullmatch(r"/api/issues/(\d+)", url.path)
+        if m:
+            try:
+                return self._send(200, json.dumps(issue_detail(int(m.group(1)))).encode(), "application/json")
+            except RuntimeError as e:
+                return self._send(502, json.dumps({"error": str(e)}).encode(), "application/json")
+        m = re.fullmatch(r"/api/issues/(\d+)", url.path)
+        if m:
+            try:
+                return self._send(200, json.dumps(issue_detail(int(m.group(1)))).encode(), "application/json")
+            except RuntimeError as e:
+                return self._send(502, json.dumps({"error": str(e)}).encode(), "application/json")
         m = re.fullmatch(r"/api/issues/(\d+)/design", url.path)
         if m:
             import jobs

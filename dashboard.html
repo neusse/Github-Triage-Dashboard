@@ -85,9 +85,8 @@ section > h2 small { color: var(--muted); font-weight: 400; }
 .cand-head .num { font-size: 22px; font-weight: 700; }
 .cand-head .ttl { font-size: 17px; font-weight: 600; }
 .cand-meta { padding: 0 18px 12px; color: var(--muted); font-size: 12.5px; }
-.cand-body { display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(260px, 1fr); gap: 0; border-top: 1px solid var(--line); }
+.cand-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0; border-top: 1px solid var(--line); }
 .cand-body > div { padding: 14px 18px; }
-.cand-body > div + div { border-left: 1px solid var(--line); }
 .checklist { display: grid; gap: 6px; }
 .check { display: grid; grid-template-columns: 22px 80px 1fr; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 6px; }
 .check.ok { background: var(--ok-bg); } .check.no { background: var(--bad-bg); }
@@ -207,7 +206,6 @@ button.small { font-size: 12px; padding: 2px 9px; }
 footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto; padding: 0 20px 30px; }
 @media (max-width: 760px) {
   header, nav.tabs, main, footer { padding-left: 16px; padding-right: 16px; }
-  .cand-body { grid-template-columns: 1fr; } .cand-body > div + div { border-left: 0; border-top: 1px solid var(--line); }
   .stat .big { font-size: 36px; }
 }
 
@@ -225,16 +223,51 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
 .workflow-checks { display:grid; gap:8px; margin:10px 0; }
 .schedule-run { border-top:1px solid var(--line); padding:10px 0; }
 
-.inbox-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 16px; padding:11px 16px; align-items:center; }
-.inbox-row + .inbox-row { border-top:1px solid var(--line); }
-.inbox-row > div { min-width:0; overflow-wrap:anywhere; }
-.inbox-row h3 { margin:2px 0; font-size:14px; font-weight:600; }
-.inbox-row p { margin:4px 0 0; }
-.inbox-row .inbox-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.inbox-link { display:inline-block; padding:4px 8px; border:1px solid var(--line); border-radius:5px; }
-#inbox-coverage:not(:empty) { padding:8px 16px; }
+.inbox-link { display:inline-block; padding:5px 12px; border:1px solid var(--line); border-radius:6px; }
 .inbox-target { background:var(--mute-bg); border-left:3px solid var(--accent); scroll-margin-top:130px; }
-@media (max-width:580px) { .inbox-row { grid-template-columns:1fr; } }
+
+/* Today: the queue on the left, the selected item on the right */
+#p-inbox:not([hidden]) { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0, 1fr); gap:16px; align-items:start; }
+.today-queue { margin:0; min-width:0; position:sticky; top:var(--top-h, 96px); max-height:calc(100vh - var(--top-h, 96px) - 24px); display:flex; flex-direction:column; }
+.today-queue > h2 select { font:inherit; font-size:12.5px; padding:2px 6px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); max-width:190px; }
+.today-status:empty { display:none; }
+.today-status { padding:8px 16px; border-bottom:1px solid var(--line); }
+#today-list { overflow-y:auto; flex:1; outline:none; }
+.today-group { padding:10px 16px 4px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:flex; gap:8px; align-items:baseline; }
+.today-group .badge { margin-left:0; }
+.q-row { display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; border-radius:0; background:none; padding:8px 16px 8px 13px; cursor:pointer; }
+.q-row:hover { background:var(--mute-bg); }
+.q-row[aria-selected="true"] { background:var(--info-bg); border-left-color:var(--accent); }
+.q-row .q-title { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.q-row .q-meta { display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.q-row.quiet .q-title { font-weight:400; color:var(--muted); }
+.today-keys { padding:8px 16px; border-top:1px solid var(--line); }
+kbd { font:11px "Cascadia Code", Consolas, monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; background:var(--bg); }
+.today-detail { min-width:0; }
+.today-landing { grid-column:1 / -1; margin:0; }
+.today-landing:empty { display:none; }
+.land-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.land-card { display:block; width:100%; text-align:left; border:0; border-radius:0; background:none; padding:12px 16px; cursor:pointer; }
+.land-card + .land-card { border-left:1px solid var(--line); }
+.land-card:hover { background:var(--mute-bg); }
+.land-card[aria-selected="true"] { background:var(--info-bg); }
+.land-card .land-title { display:flex; gap:8px; align-items:baseline; font-weight:600; }
+.land-card .land-title span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; }
+.land-card .gates { margin-top:6px; min-width:0; }
+.today-detail > section { margin-bottom:16px; }
+.today-detail .md-box { max-height:none; }
+.today-detail #draft { scroll-margin-top:var(--top-h, 96px); }
+.detail-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+.detail-meta { color:var(--muted); font-size:12.5px; margin:2px 0 0; }
+.caught-up { padding:40px 20px; text-align:center; color:var(--muted); }
+.caught-up b { display:block; font-size:16px; color:var(--ok); margin-bottom:4px; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:20; max-width:min(560px, calc(100vw - 32px));
+  background:var(--ink); color:var(--panel); padding:10px 16px; border-radius:8px; box-shadow:0 4px 18px rgba(0,0,0,.25); }
+#toast[hidden] { display:none; }
+@media (max-width:900px) {
+  #p-inbox:not([hidden]) { grid-template-columns:minmax(0, 1fr); }
+  .today-queue { position:static; max-height:none; }
+}
 </style>
 </head>
 <body>
@@ -252,44 +285,35 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
     <button class="primary" id="refresh">Refresh</button>
   </header>
   <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="inbox">Today<span class="badge" id="b-inbox"></span></button>
     <button role="tab" data-tab="overview">Overview</button>
-    <button role="tab" data-tab="inbox">Inbox<span class="badge" id="b-inbox"></span></button>
-    <button role="tab" data-tab="projects">Projects</button>
     <button role="tab" data-tab="work">Work<span class="badge" id="b-work"></span></button>
-    <button role="tab" data-tab="changes">Changes<span class="badge" id="b-changes"></span></button>
-    <button role="tab" data-tab="reports">Triage reports</button>
     <button role="tab" data-tab="prs">PR queue<span class="badge" id="b-prs"></span></button>
     <button role="tab" data-tab="issues">Issues<span class="badge" id="b-issues"></span></button>
-    <button role="tab" data-tab="alerts">Alerts<span class="badge" id="b-alerts"></span></button>
+    <button role="tab" data-tab="changes">Changes<span class="badge" id="b-changes"></span></button>
     <button role="tab" data-tab="decisions">Decisions<span class="badge" id="b-decisions"></span></button>
+    <button role="tab" data-tab="alerts">Alerts<span class="badge" id="b-alerts"></span></button>
     <button role="tab" data-tab="ci">CI &amp; rules<span class="badge" id="b-ci"></span></button>
+    <button role="tab" data-tab="reports">Triage reports</button>
+    <button role="tab" data-tab="projects">Projects</button>
   </nav>
 </div>
 
 <main>
   <div class="panel" id="p-inbox" hidden>
-    <section>
-      <h2>Cross-project inbox</h2>
-      <div class="filters">
-        <label for="inbox-project">Repository</label>
-        <select id="inbox-project"><option value="">All projects</option></select>
-        <button id="inbox-refresh">Refresh all repositories</button>
-        <span id="inbox-status" class="small muted" role="status"></span>
-      </div>
-      <div id="inbox-coverage" class="small"></div>
+    <section class="today-landing" id="today-landing" aria-label="Next pull request to land"></section>
+    <section class="today-queue" aria-label="Work that needs you">
+      <h2>Needs you <span class="toolbar">
+        <select id="inbox-project" aria-label="Filter by repository"><option value="">All repositories</option></select>
+        <button type="button" class="small" id="inbox-refresh" title="Fetch fresh data from GitHub for every repository">Refresh all</button></span></h2>
+      <div id="inbox-status" class="today-status small muted" role="status"></div>
+      <div id="inbox-coverage" class="today-status small"></div>
+      <div id="today-list" role="listbox" aria-label="Queue" tabindex="0"></div>
+      <div class="today-keys small muted"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open on GitHub · <kbd>r</kbd> refresh</div>
     </section>
-    <section>
-      <h2>Drafts waiting for review <span class="badge" id="inbox-draft-count"></span></h2>
-      <div id="inbox-drafts"></div>
-    </section>
-    <section>
-      <h2>Maintainer decisions <span class="badge" id="inbox-decision-count"></span></h2>
-      <div id="inbox-decisions"></div>
-    </section>
-    <section>
-      <h2>Failed and missed triage runs <span class="badge" id="inbox-run-count"></span><small>Last 7 days</small></h2>
-      <div id="inbox-runs"></div>
-    </section>
+    <div class="today-detail" id="today-detail" aria-live="polite">
+      <section id="today-info"></section>
+    </div>
   </div>
 
   <div class="panel" id="p-projects" hidden>
@@ -511,12 +535,14 @@ footer { color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto
 <footer>
   Refresh and drafting only read from GitHub. Posting, publishing, and merge actions apply the changes you confirm.
 </footer>
+<div id="toast" role="status" hidden></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let SNAP = null;
-const PROJECT_ROUTE = location.pathname.match(/^\/p\/[^/]+\/[^/]+/)?.[0] || "";
+// The active repository. Today can switch it in place, so read it at call time.
+let PROJECT_ROUTE = location.pathname.match(/^\/p\/[^/]+\/[^/]+/)?.[0] || "";
 const pageParams = new URLSearchParams(location.search);
 const inboxIssue = pageParams.get("issue");
 let inboxIssueShown = false;
@@ -541,8 +567,12 @@ function showTab(t, push = true) {
   if (!PROJECT_ROUTE && t !== "inbox") t = "projects";
   else if (!TABS.includes(t)) t = "overview";
   TABS.forEach((x) => { $("#p-" + x).hidden = x !== t; });
+  // One draft editor is shared: it sits in Today's detail pane or at the top of Work.
+  const draft = $("#draft");
+  if (t === "inbox") $("#today-detail").append(draft);
+  else if (t === "work" && draft.parentElement !== $("#p-work")) $("#w-prs").before(draft);
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
-  store.set("triage-tab", t);
+  store.set("triage-tab-v2", t);
   if (t === "inbox") setTimeout(() => window.openInbox?.());
   if (t === "projects") setTimeout(() => window.loadProjectsPanel?.());
   if (t === "overview") setTimeout(() => loadPinnedIssues());
@@ -552,7 +582,7 @@ function showTab(t, push = true) {
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1), false));
-showTab(location.hash.slice(1) || store.get("triage-tab") || "overview", false);
+showTab(location.hash.slice(1) || store.get("triage-tab-v2") || "inbox", false);
 
 const VERDICT = {
   "ready": ["ok", "Ready (standing auth)", "var(--ok)"],
@@ -638,6 +668,30 @@ function prActions(p, showHelp = true) {
     ${showHelp && note ? `<div class="small muted pr-action-note">${note}</div>` : ""}`;
 }
 
+function prCardHtml(p) {
+  const ns = nextStep(p);
+  return `
+      <div class="cand-head"><span class="num">${ghLink(p.number, p.url)}</span><span class="ttl">${esc(p.title)}</span>${verdictPill(p, true)}</div>
+      <div class="cand-meta">by <b>${esc(p.author)}</b>${p.maintainerAuthor ? ' <span class="pill info">maintainer</span>' : ""}
+        · ${esc(p.size)} · ${p.commits} commits · head <code>${p.head.slice(0, 9)}</code>
+        ${p.closes.length ? "· closes " + p.closes.map((n) => "#" + n).join(", ") : "· no closing issue"}
+        · status <b>${esc((p.status || "none"))}</b> for ${days(p.statusAgeDays)} · next actor: <b>${esc(p.nextActor)}</b></div>
+      <div class="cand-body">
+        <div><div class="h3">Merge gate on the exact head</div><div class="checklist">
+          ${Object.entries(p.gates).map(([k, g]) => `<div class="check ${g.ok ? "ok" : "no"}"><span class="ic">${g.ok ? "✓" : "✗"}</span><span class="nm">${esc(GATE_NAMES[k])}</span><span class="tx">${esc(g.text)}</span></div>`).join("")}
+        </div>
+        ${p.lastReview ? `<div class="small muted" style="margin-top:10px">Last maintainer review: ${esc(p.lastReview.by)} (${esc(p.lastReview.state.toLowerCase())}) on <code>${esc(p.lastReview.commit)}</code>, ${ago(p.lastReview.at)}${p.lastReview.onHead ? ", this head" : ", an older head"}.</div>` : `<div class="small muted" style="margin-top:10px">No maintainer review yet.</div>`}
+        </div>
+        <div><div class="h3">What it needs</div>
+          ${p.blockers.length ? `<ul class="blk">${p.blockers.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : `<div>Nothing: every gate passes.</div>`}
+          ${p.mismatch.map((m) => `<div style="margin-top:6px"><span class="pill warn">${esc(m)}</span></div>`).join("")}
+          <div class="h3" style="margin-top:14px">Next step</div><div>${esc(ns.text)}</div>
+          ${ns.cmd ? `<div class="cmd mono">${esc(ns.cmd)}</div>` : ""}
+          <div style="margin-top:8px">${prActions(p, false)}</div>
+        </div>
+      </div>`;
+}
+
 function render(s) {
   if (SNAP && SNAP.repo !== s.repo) {
     BASE = null;
@@ -704,31 +758,9 @@ function render(s) {
 
   // Top candidate
   const top = prs[0];
-  if (!top) { $("#candidate").innerHTML = `<h2>Top candidate</h2><div class="empty">No open pull requests.</div>`; }
-  else {
-    const ns = nextStep(top);
-    $("#candidate").innerHTML = `
-      <h2>Top candidate to land <small>first in the suggested landing order</small></h2>
-      <div class="cand-head"><span class="num">${ghLink(top.number, top.url)}</span><span class="ttl">${esc(top.title)}</span>${verdictPill(top, true)}</div>
-      <div class="cand-meta">by <b>${esc(top.author)}</b>${top.maintainerAuthor ? ' <span class="pill info">maintainer</span>' : ""}
-        · ${esc(top.size)} · ${top.commits} commits · head <code>${top.head.slice(0, 9)}</code>
-        ${top.closes.length ? "· closes " + top.closes.map((n) => "#" + n).join(", ") : "· no closing issue"}
-        · status <b>${esc((top.status || "none"))}</b> for ${days(top.statusAgeDays)} · next actor: <b>${esc(top.nextActor)}</b></div>
-      <div class="cand-body">
-        <div><div class="h3">Merge gate on the exact head</div><div class="checklist">
-          ${Object.entries(top.gates).map(([k, g]) => `<div class="check ${g.ok ? "ok" : "no"}"><span class="ic">${g.ok ? "✓" : "✗"}</span><span class="nm">${esc(GATE_NAMES[k])}</span><span class="tx">${esc(g.text)}</span></div>`).join("")}
-        </div>
-        ${top.lastReview ? `<div class="small muted" style="margin-top:10px">Last maintainer review: ${esc(top.lastReview.by)} (${esc(top.lastReview.state.toLowerCase())}) on <code>${esc(top.lastReview.commit)}</code>, ${ago(top.lastReview.at)}${top.lastReview.onHead ? ", this head" : ", an older head"}.</div>` : `<div class="small muted" style="margin-top:10px">No maintainer review yet.</div>`}
-        </div>
-        <div><div class="h3">What it needs</div>
-          ${top.blockers.length ? `<ul class="blk">${top.blockers.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : `<div>Nothing: every gate passes.</div>`}
-          ${top.mismatch.map((m) => `<div style="margin-top:6px"><span class="pill warn">${esc(m)}</span></div>`).join("")}
-          <div class="h3" style="margin-top:14px">Next step</div><div>${esc(ns.text)}</div>
-          ${ns.cmd ? `<div class="cmd mono">${esc(ns.cmd)}</div>` : ""}
-          <div style="margin-top:8px">${prActions(top, false)}</div>
-        </div>
-      </div>`;
-  }
+  $("#candidate").innerHTML = top
+    ? `<h2>Top candidate to land <small>first in the suggested landing order</small></h2>${prCardHtml(top)}`
+    : `<h2>Top candidate</h2><div class="empty">No open pull requests.</div>`;
 
   // Up next
   $("#upnext").innerHTML = prs.length > 1 ? prs.slice(1).map((p, i) => `
@@ -840,14 +872,18 @@ function chooseBase(latestFile) {
 
 async function loadChanges() {
   if (!SNAP || !SNAP.file) { CHG = null; renderChanges("This snapshot predates change tracking; press Refresh."); return; }
+  const route = PROJECT_ROUTE;
   try {
-    SNAPS = await (await projectFetch("/api/snapshots", { cache: "no-store" })).json();
+    const list = await (await projectFetch("/api/snapshots", { cache: "no-store" })).json();
+    if (route !== PROJECT_ROUTE) return;  // the user switched repositories meanwhile
+    SNAPS = list;
     const base = chooseBase(SNAP.file);
     if (base === SNAP.file) {
       CHG = { base: { file: base, generatedAt: SNAP.generatedAt }, changes: [], touchedPrs: [], touchedIssues: [] };
     } else {
       const r = await projectFetch("/api/changes?base=" + encodeURIComponent(base), { cache: "no-store" });
       const body = await r.json();
+      if (route !== PROJECT_ROUTE) return;
       if (!r.ok) throw new Error(body.error || r.statusText);
       CHG = body;
     }
@@ -943,14 +979,17 @@ const api = async (path, body) => {
   const r = await projectFetch(path, { method: "POST", headers: { "X-Triage": "1", "X-Triage-Repo": SNAP?.repo || "", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
+  if (path !== "/api/markdown") window.todayChanged?.();  // a confirmed write may change what needs you
   return j;
 };
 const dur = (a, b) => { if (!a) return ""; const s = ((b ? new Date(b) : Date.now()) - new Date(a)) / 1000; return s < 90 ? Math.round(s) + "s" : Math.round(s / 60) + " min"; };
 
 async function loadJobs() {
+  const route = PROJECT_ROUTE;
   try {
     const query = OPEN_JOB ? "?include=" + encodeURIComponent(OPEN_JOB) : "";
     const r = await (await projectFetch("/api/jobs" + query, { cache: "no-store" })).json();
+    if (route !== PROJECT_ROUTE) return;
     if (SNAP && r.repo !== SNAP.repo) await load();
     JOBS = r.jobs; CANDS = r.candidates; CFG = r.config; ICFG = r.implConfig || {}; VIEWER = r.viewer || "";
     // The page loads its code once; when the dashboard is updated, reload so no stale buttons stay on screen.
@@ -1039,6 +1078,14 @@ function renderWork() {
   if (OPEN_JOB) renderDraft(JOBS.find((j) => j.id === OPEN_JOB));
 }
 
+const stageTask = (r) => SNAP?.issues.stages.find((s) => s.key === r.stage)?.task || null;
+function taskEligible(r, task) {
+  const mine = !r.assignees.length || r.assignees.some(authoredByUs);
+  return Boolean(task) && !["approve", "land"].includes(task)
+    && !(["design", "implement"].includes(task) && !mine)
+    && !(task === "implement" && (!r.designApproved || r.prs.length));
+}
+
 function renderPipeline() {
   if (!SNAP) return;
   const rows = SNAP.issues.rows, stages = SNAP.issues.stages;
@@ -1051,10 +1098,7 @@ function renderPipeline() {
   const st = stages.find((s) => s.key === STAGE);
   const items = rows.filter((r) => r.stage === STAGE);
   const task = st && st.task;
-  const mine = (r) => !r.assignees.length || r.assignees.some(authoredByUs);
-  const eligible = (r) => task && !["approve", "land"].includes(task)
-    && !(["design", "implement"].includes(task) && !mine(r))
-    && !(task === "implement" && (!r.designApproved || r.prs.length));
+  const eligible = (r) => taskEligible(r, task);
   const notes = {
     triage: "Draft a classification and suggest changes using existing GitHub labels.",
     scope: "Draft a recommendation for the maintainer's scope decision.",
@@ -1546,7 +1590,9 @@ async function startReviews(body) {
     const r = await api("/api/jobs", body);
     const sk = r.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
     showErr(sk ? `Started ${r.created.length}. Skipped ${sk}` : "");
-    showTab("work"); await loadJobs();
+    if ($("#p-inbox").hidden) showTab("work");
+    else toast(r.created.length ? "Review started. It appears under Agent working." : "No review started.");
+    await loadJobs();
   } catch (e) { showErr("Could not start reviews: " + e.message); }
 }
 $("#rv-all").onclick = () => {
@@ -1622,15 +1668,27 @@ function showErr(msg) { const e = $("#err"); e.textContent = msg; e.style.displa
 
 function showPrResult(message) {
   $("#pr-queue-status").textContent = message;
-  if ($("#p-prs").hidden) alert(message);
+  if ($("#p-prs").hidden) toast(message);
+}
+
+let toastTimer;
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message; el.hidden = !message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
 }
 
 async function load() {
+  const route = PROJECT_ROUTE;
   try {
     const r = await projectFetch("/api/snapshot", { cache: "no-store" });
+    if (route !== PROJECT_ROUTE) return;
     if (r.status === 404) return refresh();
     if (!r.ok) throw new Error(await r.text());
-    render(await r.json()); showErr(""); loadChanges();
+    const snap = await r.json();
+    if (route !== PROJECT_ROUTE) return;  // the user switched repositories meanwhile
+    render(snap); showErr(""); loadChanges();
   } catch (e) { showErr("Could not load snapshot: " + e.message); }
 }
 let refreshRequest;
@@ -1670,6 +1728,19 @@ async function refreshSnapshot() {
 async function recheckQueue() {
   if (await refresh()) $("#pr-queue-status").textContent = "Queue rechecked against GitHub.";
 }
+// Switch the active repository without reloading the page. Today uses this when you select
+// an item from another repository, and so does the header selector.
+async function switchProject(repo) {
+  if (!repo || PROJECT_ROUTE.slice(3).toLowerCase() === repo.toLowerCase()) return;
+  PROJECT_ROUTE = "/p/" + repo;
+  history.replaceState(null, "", PROJECT_ROUTE + "/" + location.hash);
+  clearTimeout(POLL);
+  REPORTS_LOADED_AT = 0;
+  window.projectSwitched?.();
+  await load();
+  if (PROJECT_ROUTE === "/p/" + repo) await loadJobs();
+}
+
 $("#refresh").onclick = refresh;
 $("#pr-recheck").onclick = recheckQueue;
 setInterval(updateStamp, 30000);
@@ -1677,6 +1748,6 @@ if (PROJECT_ROUTE) load().then(loadJobs);
 </script>
 <script src="/workflow-editor.js"></script>
 <script src="/projects.js"></script>
-<script src="/inbox.js"></script>
+<script src="/today.js"></script>
 </body>
 </html>

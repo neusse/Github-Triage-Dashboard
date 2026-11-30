@@ -4,18 +4,22 @@ Use the repository selector to focus on one GitHub repository. **Overview** summ
 
 In **Overview → Pinned issues**, choose an issue to render its GitHub description. A pinned triage report displays the latest and previous saved runs. The dashboard remembers your selection for each repository in this browser. **Close preview** clears the selection. Use **Refresh pins** to pick up changes made on GitHub.
 
-## Work across repositories
+## Work from Today
 
-Open **Inbox** to see pending work across saved repositories. Filter by repository or select **Refresh all repositories** to update coverage. The Inbox reports stale, missing, and failed snapshot refreshes so you can judge how current the decision queue is.
+**Today** is where the dashboard opens. It lists everything that needs you across saved repositories, in the order to work it. Select an item to open it in the detail pane beside the queue. If the item belongs to another repository, the dashboard switches to that repository without reloading the page.
 
-| Inbox entry | Where it takes you |
+| Group | What the detail pane shows |
 | --- | --- |
-| Draft awaiting review | **Open draft** opens the editor in the correct repository. |
-| Maintainer decision | Links to the repository’s decision queue and the issue on GitHub. |
-| Failed or incomplete triage run | Opens the run history for diagnosis. |
-| Missed automatic run | Opens the affected project’s schedule settings. |
+| Review a draft | The agent’s draft in the editor. Edit it, then choose **Post to GitHub**. |
+| Ready to land | The PR’s merge gates on its exact head and **Land**. |
+| Decide | The issue’s description, latest comments, and the next pipeline action, such as **Draft scope**. |
+| Needs a review | The PR’s merge gates and **Draft review**. PRs that already have a review draft for their current head are left out. |
+| Fix a triage run | Why a scheduled run failed or was missed, with a link to the run history. |
+| Agent working | Drafts in progress. Each moves to **Review a draft** when it finishes. |
 
-Failed, incomplete, and missed triage runs appear for seven days. A manual run can prepare fresh drafts when an automatic slot was missed.
+Use <kbd>j</kbd> and <kbd>k</kbd> to move through the queue, <kbd>o</kbd> to open the selected item on GitHub, and <kbd>r</kbd> to refresh every repository. When you post, land, or start an agent, the queue updates and the next item opens. If you move away from a draft with unsaved edits, the dashboard asks first.
+
+Filter the queue by repository with the selector above it. The queue reports repositories whose data is stale or could not be read, so you can judge how current it is. Failed, incomplete, and missed triage runs appear for seven days. A manual run can prepare fresh drafts when an automatic slot was missed.
 
 ## Triage an issue and review a design
 

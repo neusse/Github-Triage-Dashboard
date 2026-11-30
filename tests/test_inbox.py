@@ -74,3 +74,30 @@ class InboxTest(unittest.TestCase):
             self.assertEqual([(r["repo"], r["status"]) for r in data["runs"]], [("Team/One", "missed"), ("Team/One", "failed")])
             self.assertFalse(data["projects"][0]["stale"])
             self.assertEqual(data["projects"][1]["snapshotAt"], None)
+
+    def test_inbox_lists_landable_and_unreviewed_prs_once_and_running_jobs(self):
+        project = {"repo": "Team/One"}
+        scoped = parse_project(project).storage_path
+
+        def pr(number, verdict="review", head="a1", **extra):
+            return {"number": number, "title": f"PR {number}", "url": f"https://github.com/Team/One/pull/{number}",
+                    "author": "dev", "verdict": verdict, "head": head, "base": "main", "draft": False,
+                    "reviewCurrent": False, "statusRole": None, "lastReview": None, "stackedOn": None,
+                    "blockers": ["Needs review"], "updatedAt": at(9).isoformat(), **extra}
+
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            write_json(root / "snapshots" / scoped / "latest.json", {
+                "repo": "Team/One", "generatedAt": at(9, 30).isoformat(), "issues": {"rows": []},
+                "prs": [pr(1, "ready", reviewCurrent=True), pr(2), pr(3), pr(4, draft=True), pr(5)],
+            })
+            for job_id, number, status in (("aaaaaaaaaaaa", 3, "done"), ("bbbbbbbbbbbb", 2, "running")):
+                write_json(root / "work" / scoped / "jobs" / job_id / "job.json", {
+                    "id": job_id, "type": "review", "pr": number, "head": "a1", "base": "main",
+                    "title": f"PR {number}", "status": status, "created": at(9).isoformat(),
+                })
+            data = build_inbox([project], root, at(9, 40))
+            self.assertEqual([(p["number"], p["action"]) for p in data["prs"]], [(1, "land"), (5, "review")])
+            self.assertEqual([(r["number"], r["status"]) for r in data["running"]], [(2, "running")])
+            self.assertEqual([d["number"] for d in data["drafts"]], [3])
+            self.assertEqual([(l["number"], l["open"]) for l in data["landing"]], [(1, 5)])
