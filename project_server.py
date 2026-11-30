@@ -6,6 +6,7 @@ import http.client
 import datetime as dt
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -21,6 +22,11 @@ from urllib.parse import parse_qs, urlsplit
 from project_config import MATT_LABELS, ROOT, mapping, parse_project, read_config, target_config, write_json
 from inbox import build_inbox, timestamp
 from scheduled_triage import UTC, parse_schedule, schedule_windows
+
+WEB = ROOT / "web"
+# Page files are flat names under web/; the pattern admits no path separators or extra dots.
+WEB_FILE = re.compile(r"/web/([a-z][a-z-]*)\.(js|css)")
+WEB_TYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"}
 
 PROFILES = ROOT / ".triage-dashboard"
 MAX_BODY = 1_000_000
@@ -317,16 +323,20 @@ def serve(port: int, show_browser: bool):
                     repo = (mapping(json.loads(raw or b"{}"), "label request").get("repo", "") if method == "POST"
                             else query.get("repo", [""])[0])
                     return self.respond(200, projects.labels(repo, create=method == "POST"))
-                if path in ("/vendor/marked.min.js", "/vendor/purify.min.js", "/projects.js", "/today.js",
-                            "/workflow-editor.js") and method == "GET":
+                if path in ("/vendor/marked.min.js", "/vendor/purify.min.js") and method == "GET":
                     return self.send(200, (ROOT / path.lstrip("/")).read_bytes(), "text/javascript; charset=utf-8")
+                if method == "GET" and (web := WEB_FILE.fullmatch(path)):
+                    file = WEB / f"{web.group(1)}.{web.group(2)}"
+                    if not file.is_file():
+                        return self.respond(404, {"error": "Unknown page file"})
+                    return self.send(200, file.read_bytes(), WEB_TYPES[web.group(2)])
                 if path == "/docs/assets/github-triage-dashboard-icon.svg" and method == "GET":
                     icon = ROOT / path.lstrip("/")
                     return self.send(200, icon.read_bytes(), "image/svg+xml")
                 if path == "/" and method == "GET":
                     if repo := projects.default():
                         return self.redirect(f"/p/{repo}/")
-                    return self.send(200, (ROOT / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
+                    return self.send(200, (WEB / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
                 target, endpoint = None, path
                 if path.startswith("/p/"):
                     parts = path.split("/", 4)
@@ -338,7 +348,7 @@ def serve(port: int, show_browser: bool):
                         return self.redirect(path + "/")
                     endpoint = "/" + parts[4] if len(parts) > 4 else "/"
                     if endpoint == "/" and method == "GET":
-                        return self.send(200, (ROOT / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
+                        return self.send(200, (WEB / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
                 else:
                     target = projects.default()
                 if not endpoint.startswith("/api/") or endpoint.startswith("/api/internal/"):

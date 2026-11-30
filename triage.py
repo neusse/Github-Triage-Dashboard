@@ -1058,12 +1058,12 @@ class Handler(BaseHTTPRequestHandler):
                 viewer = ""
             visible = [j for j in jobs.list_jobs() if not j.get("dismissed")]
             recent = visible[:100] + [j for j in visible[100:] if j["id"] == include]
-            ui_files = ("dashboard.html", "projects.js", "today.js", "workflow-editor.js")
+            ui_files = [f for f in (HERE / "web").iterdir() if f.suffix in (".html", ".js", ".css")]
             body = {"repo": REPO, "jobs": recent,
                     "candidates": [p["number"] for p in jobs.review_candidates(snap)],
                     "config": jobs.config(), "implConfig": jobs.impl_config(),
                     "viewer": viewer,
-                    "uiVersion": str(max((HERE / name).stat().st_mtime_ns for name in ui_files)),
+                    "uiVersion": str(max(f.stat().st_mtime_ns for f in ui_files)),
                     "snapshotAt": snap.get("generatedAt")}  # the page reloads the snapshot when this moves
             return self._send(200, json.dumps(body).encode(), "application/json")
         m = re.fullmatch(r"/api/issues/(\d+)", url.path)
@@ -1108,7 +1108,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
             return self._send(200, json.dumps(result).encode(), "application/json")
         if self.path in ("/", "/index.html"):
-            return self._send(200, (HERE / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
+            return self._send(200, (HERE / "web" / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
         if url.path in ("/vendor/marked.min.js", "/vendor/purify.min.js"):  # fixed list: no path traversal
             f = HERE / url.path.lstrip("/")
             if not f.exists():

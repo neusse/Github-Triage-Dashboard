@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   advancedWorkflowSettings, collectWorkflowSettings, workflowDefaults, workflowFields
-} = require("../workflow-editor.js");
+} = require("../web/workflow-editor.js");
 
 const edit = (profile, advanced, changes = {}) => collectWorkflowSettings(
   advanced, profile, (field) => Object.hasOwn(changes, field.path)

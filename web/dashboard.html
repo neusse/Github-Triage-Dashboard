@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Triage Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="/docs/assets/github-triage-dashboard-icon.svg">
+<!-- Served locally from vendor/ (marked 12.0.2, DOMPurify 3.1.6). If they are missing, md() falls back to mdBasic(). -->
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<link rel="stylesheet" href="/web/dashboard.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><img src="/docs/assets/github-triage-dashboard-icon.svg" width="24" height="24" alt="">GitHub triage</div>
+  <nav class="side" role="tablist" aria-orientation="vertical" id="tabs">
+    <button role="tab" data-tab="inbox">Today<span class="badge" id="b-inbox"></span></button>
+    <div class="nav-section">
+      <label for="project-switch">Repository</label>
+      <select id="project-switch"><option>Loading projects…</option></select>
+    </div>
+    <button role="tab" data-tab="overview">Overview</button>
+    <button role="tab" data-tab="prs">PR queue<span class="badge" id="b-prs"></span></button>
+    <button role="tab" data-tab="issues">Issues<span class="badge" id="b-issues"></span></button>
+    <button role="tab" data-tab="work">Agent runs<span class="badge" id="b-work"></span></button>
+    <button role="tab" data-tab="activity" title="Changes since your last look, alerts, CI runs, and branch rules">Activity<span class="badge" id="b-activity"></span></button>
+    <button role="tab" data-tab="reports">Triage reports</button>
+  </nav>
+  <div class="nav-foot">
+    <button role="tab" data-tab="projects">Projects</button>
+    <button id="theme" title="Toggle light/dark" aria-label="Toggle light or dark theme">◐</button>
+  </div>
+</aside>
+<div class="content">
+<div class="top">
+  <header>
+    <h1 id="view-title">Today</h1>
+    <span class="meta repo-meta" id="repo"></span>
+    <span class="meta repo-meta" id="mainsha"></span>
+    <span class="spacer"></span>
+    <span class="meta repo-meta" id="stamp"></span>
+    <button class="primary repo-meta" id="refresh">Refresh</button>
+  </header>
+</div>
+
+<main>
+  <div class="panel" id="p-inbox" hidden>
+    <section class="today-landing" id="today-landing" aria-label="Next pull request to land"></section>
+    <section class="today-queue" aria-label="Work that needs you">
+      <h2>Needs you <span class="toolbar">
+        <select id="inbox-project" aria-label="Filter by repository"><option value="">All repositories</option></select>
+        <button type="button" class="small" id="inbox-refresh" title="Fetch fresh data from GitHub for every repository">Refresh all</button></span></h2>
+      <div id="inbox-status" class="today-status small muted" role="status"></div>
+      <div id="inbox-coverage" class="today-status small"></div>
+      <div id="today-list" role="listbox" aria-label="Queue" tabindex="0"></div>
+      <div class="today-keys small muted"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open on GitHub · <kbd>r</kbd> refresh</div>
+    </section>
+    <div class="today-detail" id="today-detail" aria-live="polite">
+      <section id="today-info"></section>
+    </div>
+  </div>
+
+  <div class="panel" id="p-projects" hidden>
+    <section>
+      <h2>Project settings <span class="toolbar"><button type="button" id="project-add">Add repository</button></span></h2>
+      <div class="pad">
+        <form id="project-form">
+          <div class="project-grid">
+            <label>GitHub repository <input id="project-name" required placeholder="owner/repo" spellcheck="false"></label>
+            <label>Default agent <select id="project-agent"><option value="codex">Codex</option><option value="claude">Claude Code</option></select></label>
+            <label>Base branch <input id="project-branch" placeholder="Use GitHub default"></label>
+            <label>Maintainers <input id="project-maintainers" placeholder="GitHub logins, comma separated"></label>
+          </div>
+          <h3>Matt Pocock’s triage labels</h3>
+          <p class="muted small">The workflow assumes Matt’s engineering skills are available. Check or add the five standard labels for this repository.</p>
+          <div class="draft-bar"><button type="button" id="project-label-check">Check labels</button><button type="button" id="project-label-create" hidden>Create missing labels</button><span class="small" id="project-label-info" aria-live="polite"></span></div>
+          <fieldset class="workflow-rules">
+            <legend>Label mappings</legend>
+            <p class="muted small">Use a GitHub label name for each role. Check labels above to load suggestions. Clear a field to remove its preferred mapping.</p>
+            <div class="project-grid" id="primary-status-mappings"></div>
+            <details>
+              <summary>More status and special labels</summary>
+              <div class="project-grid" id="other-status-mappings"></div>
+              <div class="project-grid" id="special-label-mappings"></div>
+            </details>
+            <div class="project-grid">
+              <label>Priority labels <textarea id="rule-priorities" rows="3" placeholder="One per line, highest first"></textarea></label>
+              <label>Issue kind labels <textarea id="rule-kinds" rows="3" placeholder="One per line, highest first"></textarea></label>
+              <label>Area label prefix <input id="rule-area-prefix" placeholder="e.g. area:" spellcheck="false"></label>
+            </div>
+            <datalist id="project-github-labels"></datalist>
+          </fieldset>
+          <fieldset class="workflow-rules">
+            <legend>Review requirements</legend>
+            <p class="muted small">These are additional dashboard checks. GitHub still enforces its branch protection.</p>
+            <div class="workflow-checks">
+              <label><input type="checkbox" id="rule-maintainer-review"> Require a maintainer review of the current commit</label>
+              <label><input type="checkbox" id="rule-up-to-date"> Require the pull request to include the latest base branch commits</label>
+              <label><input type="checkbox" id="rule-resolved-threads"> Require all review threads to be resolved</label>
+              <label><input type="checkbox" id="rule-status-label"> Flag issues and pull requests without a status label</label>
+            </div>
+            <div class="project-grid">
+              <label>Additional required checks <textarea id="rule-required-checks" rows="3" placeholder="One exact GitHub check name per line"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset class="workflow-rules">
+            <legend>Merge settings</legend>
+            <div class="project-grid">
+              <label>Merge method <select id="rule-merge-method">
+                <option value="">Automatic (first allowed by GitHub)</option>
+                <option value="merge">Merge commit</option>
+                <option value="squash">Squash merge</option>
+                <option value="rebase">Rebase merge</option>
+              </select></label>
+              <label>Authors with standing authorization <input id="rule-standing-auth" placeholder="Maintainer logins, comma separated" aria-describedby="rule-standing-help" spellcheck="false"></label>
+            </div>
+            <p class="muted small" id="rule-standing-help">Use logins from Maintainers above. Landing still requires a click.</p>
+            <label><input type="checkbox" id="rule-auth-comment"> Post an authorization comment when landing a PR without standing authorization</label>
+          </fieldset>
+          <h3>Scheduled triage</h3>
+          <label><input id="schedule-enabled" type="checkbox"> Enable scheduled drafts while this dashboard is running</label>
+          <div class="project-grid">
+            <label>Issue times <input id="schedule-issues" placeholder="08:00, 16:00"></label>
+            <label>PR review times <input id="schedule-prs" placeholder="08:30, 16:30"></label>
+            <label>Time zone <input id="schedule-timezone" placeholder="local"></label>
+            <div class="project-grid">
+              <label>Issues per pass <input id="schedule-max-issues" type="number" min="1" max="25"></label>
+              <label>PRs per pass <input id="schedule-max-prs" type="number" min="1" max="25"></label>
+            </div>
+          </div>
+          <p class="muted small">Times use 24-hour HH:MM. <code>local</code> follows this computer’s time zone. Drafts appear in Work → Runs for review.</p>
+          <details class="project-advanced">
+            <summary>Advanced settings</summary>
+            <label class="sr-only" for="project-advanced">Advanced JSON settings</label>
+            <textarea id="project-advanced" rows="9" spellcheck="false"></textarea>
+          </details>
+          <div class="draft-bar"><button type="submit" class="primary" id="project-save">Save project</button><span class="small" id="project-message" aria-live="polite"></span></div>
+        </form>
+      </div>
+    </section>
+    <section id="project-runs" hidden>
+      <h2>Scheduled triage runs</h2>
+      <div class="pad">
+        <p class="small muted" id="schedule-next"></p>
+        <div class="draft-bar"><button id="schedule-run-issues">Draft issue triage now</button><button id="schedule-run-prs">Draft PR reviews now</button></div>
+        <div id="schedule-history" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div class="panel" id="p-overview">
+    <div class="stats" id="stats"></div>
+    <section id="overview-pins" hidden>
+      <h2>Pinned issues <span class="toolbar"><button type="button" class="small" id="pinned-reload">Refresh pins</button></span></h2>
+      <div class="pad">
+        <div class="pin-controls" id="pinned-controls" hidden>
+          <label for="pinned-select">Display</label>
+          <select id="pinned-select"><option value="">Choose a pinned issue</option></select>
+          <a id="pinned-source" class="small" target="_blank" rel="noopener" hidden>Open issue on GitHub</a>
+          <button type="button" id="pinned-close" class="small" aria-controls="pinned-content" hidden>Close preview</button>
+        </div>
+        <div id="pinned-status" class="note" role="status"></div>
+        <div id="pinned-content" class="pin-content" role="region" aria-label="Pinned issue preview" tabindex="0" hidden></div>
+      </div>
+    </section>
+    <section>
+      <h2>Since last look <small class="chg-since"></small>
+        <span class="chg-ctl"><a href="#changes">all changes</a><button class="mark-seen">Mark all seen</button></span></h2>
+      <div id="chg-summary"></div>
+    </section>
+    <section id="candidate"></section>
+    <section>
+      <h2>Up next in the queue <small>click a row for the full queue</small></h2>
+      <div id="upnext"></div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-work">
+    <section id="draft" hidden></section>
+    <div id="w-runs">
+      <section>
+        <h2>Agent runs <small>drafted one at a time with read-only tools; nothing is posted until you press Post</small></h2>
+        <div class="table-wrap"><table id="runs"></table></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="panel" id="p-prs">
+    <section>
+      <h2>PR queue <small>Ready first, stacked PRs after their base</small>
+        <span class="toolbar"><button type="button" id="rv-all" title="Draft a review for every PR waiting on a review of its current head">Draft reviews for waiting PRs</button><button type="button" id="pr-recheck">Recheck queue</button></span></h2>
+      <div id="pr-queue-status" class="pad note" role="status"></div>
+      <div class="table-wrap"><table id="prs"></table></div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-issues">
+    <section>
+      <h2>Issues <small id="issuecount"></small><span class="toolbar" id="ip-tools"></span></h2>
+      <div class="stage-chips" id="stage-chips" aria-label="Pipeline stage"></div>
+      <div id="ip-note" class="note" style="padding:4px 16px 0"></div>
+      <div class="filters">
+        <select id="f-prio" aria-label="Priority"><option value="">All priorities</option></select>
+        <select id="f-area" aria-label="Area"><option value="">All areas</option></select>
+        <label class="small muted"><input type="checkbox" id="f-flag"> flagged only</label>
+        <input id="f-text" placeholder="Search title or #" size="24" aria-label="Search issues">
+      </div>
+      <div class="table-wrap"><table id="issues"></table></div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-reports">
+    <section>
+      <h2>Scheduled triage reports <small id="rp-meta">the latest reports saved in the configured issue</small>
+        <span class="toolbar"><button class="small" id="rp-reload">Reload</button></span></h2>
+      <div class="pad" id="reports"><div class="note">Loading…</div></div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-activity">
+    <section class="activity-section" id="act-changes">
+      <h2>Changes <span class="badge" id="b-changes"></span> <small class="chg-since"></small>
+        <span class="chg-ctl"><span class="seg" id="chg-filter">
+          <button data-f="all" aria-pressed="true">All</button><button data-f="pr">PRs</button><button data-f="issue">Issues</button></span>
+          Compare with <select id="chg-base"></select><button class="mark-seen">Mark all seen</button></span></h2>
+      <div id="chg-all"></div>
+    </section>
+    <section class="activity-section" id="act-alerts">
+      <h2>Alerts <span class="badge" id="b-alerts"></span> <small>label drift, unowned urgent work, stale waits, CI start failures</small></h2>
+      <div id="alerts"></div>
+    </section>
+    <section class="activity-section" id="act-ci">
+      <h2><span id="ci-heading">Workflow runs</span> <span class="badge" id="b-ci"></span></h2>
+      <div class="pad" id="ci"></div>
+    </section>
+    <section class="activity-section">
+      <h2>Branch rules <small>GitHub protections and configured gates</small></h2>
+      <div class="pad" id="rules"></div>
+    </section>
+  </div>
+</main>
+<footer>
+  Refresh and drafting only read from GitHub. Posting, publishing, and merge actions apply the changes you confirm.
+</footer>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="/web/core.js"></script>
+<script src="/web/snapshot.js"></script>
+<script src="/web/issues.js"></script>
+<script src="/web/activity.js"></script>
+<script src="/web/jobs.js"></script>
+<script src="/web/markdown.js"></script>
+<script src="/web/overview.js"></script>
+<script src="/web/editors.js"></script>
+<script src="/web/actions.js"></script>
+<script src="/web/app.js"></script>
+<script src="/web/workflow-editor.js"></script>
+<script src="/web/projects.js"></script>
+<script src="/web/today.js"></script>
+</body>
+</html>
