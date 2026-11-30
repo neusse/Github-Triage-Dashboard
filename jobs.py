@@ -163,11 +163,26 @@ def job_tree(jid: str) -> Path:
     (cargo's target/…/out/build/CMakeFiles/…) passes the 260-character path limit, and MSBuild's file
     tracker then fails, so CMake reports "No CMAKE_C_COMPILER could be found" for any C dependency.
     """
-    if os.name != "nt":
-        return JOBS_DIR / jid / "tree"
-    root = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "gtd" / hashlib.sha1(str(WORK.resolve()).encode()).hexdigest()[:8]
+    legacy = JOBS_DIR / jid / "tree"
+    if os.name != "nt" or legacy.exists():  # a worktree made before short paths keeps its place
+        return legacy
+    root = _short_tree_root()
     root.mkdir(parents=True, exist_ok=True)
     return root / jid
+
+
+def _short_tree_root() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "gtd" / hashlib.sha1(str(WORK.resolve()).encode()).hexdigest()[:8]
+
+
+def tree_owner(path: Path) -> str | None:
+    """The job a worktree belongs to, under either layout, or None."""
+    p = path.resolve()
+    if p.name == "tree" and p.parent.parent == JOBS_DIR.resolve():
+        return p.parent.name
+    if os.name == "nt" and p.parent == _short_tree_root().resolve():
+        return p.name
+    return None
 
 
 # ------------------------------------------------------------------ job store
@@ -518,7 +533,7 @@ def _free_branch(branch: str, jid: str) -> None:
         elif line == f"branch refs/heads/{branch}" and cur is not None:
             trees.append(cur)
     for t in trees:
-        owner = t.parent.name if t.parent.parent.resolve() == JOBS_DIR.resolve() else None
+        owner = tree_owner(t)
         if owner == jid:
             continue
         prev = load(owner) if owner and (JOBS_DIR / owner / "job.json").exists() else None

@@ -366,3 +366,17 @@ class IssueRerunTest(unittest.TestCase):
         self.assertEqual(kept["created"], [])
         self.assertIn("already done", kept["skipped"][0]["reason"])
         self.assertEqual([j["pr"] for j in discarded["created"]], [7])
+
+
+class JobTreeLayoutTest(unittest.TestCase):
+    def test_a_worktree_made_before_short_paths_keeps_its_place_and_both_layouts_have_owners(self):
+        with tempfile.TemporaryDirectory() as path:
+            work = Path(path) / "work"
+            with patch.multiple(jobs, WORK=work, JOBS_DIR=work / "jobs"):
+                legacy = work / "jobs" / "aaaaaaaaaaaa" / "tree"
+                legacy.mkdir(parents=True)
+                self.assertEqual(jobs.job_tree("aaaaaaaaaaaa"), legacy)
+                self.assertEqual(jobs.tree_owner(legacy), "aaaaaaaaaaaa")
+                fresh = jobs.job_tree("bbbbbbbbbbbb")
+                self.assertEqual(jobs.tree_owner(fresh), "bbbbbbbbbbbb")
+                self.assertIsNone(jobs.tree_owner(Path(path) / "elsewhere" / "bbbbbbbbbbbb"))
