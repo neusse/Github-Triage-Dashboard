@@ -69,6 +69,8 @@ function ago(iso) {
   if (s < 129600) return Math.round(s / 3600) + " h ago";
   return Math.round(s / 86400) + " d ago";
 }
+// GitHub status values such as in_progress, shown as words.
+const humanize = (value) => String(value ?? "").replace(/_/g, " ");
 const days = (d) => d == null ? "" : d < 1 ? "<1d" : Math.floor(d) + "d";
 const statusLabel = (role) => SNAP?.workflow?.statuses?.[role] || "";
 const specialLabel = (role) => SNAP?.workflow?.labels?.[role] || "";

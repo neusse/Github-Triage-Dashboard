@@ -8,6 +8,15 @@ function showPrResult(message) {
   if ($("#p-prs").hidden) toast(message);
 }
 
+// Report what a start request queued: a toast when something started, the error banner when nothing did.
+function reportStarted(result, task) {
+  const skipped = result.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
+  const started = result.created.length;
+  if (!started) return showErr(`Nothing started${skipped ? ". Skipped " + skipped : "."}`);
+  showErr("");
+  toast(`Started ${started} ${task}${started > 1 ? "s" : ""}. Follow ${started > 1 ? "them" : "it"} under Agent runs.${skipped ? " Skipped " + skipped + "." : ""}`);
+}
+
 let toastTimer;
 function toast(message) {
   const el = $("#toast");

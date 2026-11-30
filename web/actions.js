@@ -3,15 +3,12 @@
 async function startReviews(body) {
   try {
     const r = await api("/api/jobs", body);
-    const sk = r.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
-    showErr(sk ? `Started ${r.created.length}. Skipped ${sk}` : "");
-    toast(r.created.length ? `${r.created.length} review${r.created.length > 1 ? "s" : ""} started. Follow ${r.created.length > 1 ? "them" : "it"} under Agent runs.` : "No review started.");
+    reportStarted(r, "review");
     await loadJobs();
   } catch (e) { showErr("Could not start reviews: " + e.message); }
 }
 $("#rv-all").onclick = () => {
-  const n = CANDS.length;
-  if (confirm(`Draft reviews for all ${n} PR(s) waiting on review? They run one at a time, ${CFG.agent === "claude" ? `up to $${CFG.max_budget_usd} each` : "using Codex"}. Nothing is posted.`))
+  if (confirm(`Draft reviews for every PR waiting on a review of its current head? They run one at a time, ${CFG.agent === "claude" ? `up to $${CFG.max_budget_usd} each` : "using Codex"}. Nothing is posted.`))
     startReviews({ allWaiting: true });
 };
 document.addEventListener("click", async (e) => {

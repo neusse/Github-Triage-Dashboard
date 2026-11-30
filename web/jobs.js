@@ -15,7 +15,11 @@ const api = async (path, body) => {
   if (path !== "/api/markdown") window.todayChanged?.();  // a confirmed write may change what needs you
   return j;
 };
-const dur = (a, b) => { if (!a) return ""; const s = ((b ? new Date(b) : Date.now()) - new Date(a)) / 1000; return s < 90 ? Math.round(s) + "s" : Math.round(s / 60) + " min"; };
+const dur = (a, b) => {
+  if (!a) return "";
+  const s = ((b ? new Date(b) : Date.now()) - new Date(a)) / 1000;
+  return s < 90 ? Math.round(s) + "s" : s < 5400 ? Math.round(s / 60) + " min" : s < 129600 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " d";
+};
 
 async function loadJobs() {
   const route = PROJECT_ROUTE;
@@ -95,8 +99,7 @@ async function startTask(task, nums) {
   if (!nums.length) return showErr("Nothing eligible to run.");
   try {
     const r = await api("/api/jobs", { task, issues: nums });
-    const sk = r.skipped.map((s) => `#${s.pr}: ${s.reason}`).join("; ");
-    showErr(sk ? `Started ${r.created.length}. Skipped ${sk}` : "");
+    reportStarted(r, task);
     await loadJobs();
   } catch (e) { showErr(`Could not start ${task}: ${e.message}`); }
 }

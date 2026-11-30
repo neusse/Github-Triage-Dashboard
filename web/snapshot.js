@@ -80,7 +80,7 @@ function render(s) {
   }
   $("#repo").innerHTML = `<a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">${esc(s.repo)}</a>`;
   $("#mainsha").innerHTML = s.main.sha
-    ? `${esc(s.baseBranch)} <code>${esc(s.main.sha.slice(0, 9))}</code> · ${esc(s.main.msg.split("\n")[0].slice(0, 60))}`
+    ? `${esc(s.baseBranch)} <code>${esc(s.main.sha.slice(0, 9))}</code> · ${esc(((m) => m.length > 72 ? m.slice(0, 71).trimEnd() + "…" : m)(s.main.msg.split("\n")[0]))}`
     : "No commits yet";
   $("#ci-heading").textContent = s.baseBranch ? `Workflow runs on ${s.baseBranch}` : "Workflow runs";
   const reportsTab = $('[data-tab="reports"]');
@@ -103,7 +103,7 @@ function render(s) {
   setBadge("#b-prs", prs.length, landable ? "ok" : "");
   setBadge("#b-issues", iss.length, highestPriority ? "bad" : "");
   setBadge("#b-alerts", s.alerts.length, s.alerts.length ? "warn" : "ok");
-  setBadge("#b-ci", s.ci.error ? "BLOCKED" : ciMain ? (ciMain.conclusion || ciMain.status) : "n/a", ciBad ? "bad" : "ok");
+  setBadge("#b-ci", s.ci.error ? "blocked" : ciMain ? humanize(ciMain.conclusion || ciMain.status) : "n/a", ciBad ? "bad" : "ok");
 
   // Stats
   const order = ["ready", "needs-auth", "refresh", "review", "author", "parked"];
@@ -121,7 +121,7 @@ function render(s) {
       <div class="sub">oldest open ${days(Math.max(0, ...dec.map((i) => i.createdAgeDays || 0)))}</div></button>`,
     `<button class="stat ${s.alerts.length ? "warn" : "ok"}" data-go="alerts"><div class="big">${s.alerts.length}</div><div class="lbl">Alerts</div>
       <div class="sub">${[...new Set(s.alerts.map((a) => a.text.replace(/#?\d+/g, "N").replace(/\d+d/, "Nd")))].length} kinds</div></button>`,
-    `<button class="stat ${ciBad ? "bad" : "ok"}" data-go="ci"><div class="big" style="font-size:30px;padding:7px 0">${esc(s.ci.error ? "BLOCKED" : ciMain ? (ciMain.conclusion || ciMain.status) : "n/a")}</div><div class="lbl">Latest workflow run</div>
+    `<button class="stat ${ciBad ? "bad" : "ok"}" data-go="ci"><div class="big word">${esc(s.ci.error ? "Blocked" : ciMain ? humanize(ciMain.conclusion || ciMain.status) : "No runs")}</div><div class="lbl">Latest workflow run</div>
       <div class="sub">${ciMain ? ago(ciMain.createdAt) + " · " : ""}${s.ci.startupFailures || 0} runs failed to start recently</div></button>`,
   ].join("");
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => showTab(b.dataset.go));
@@ -170,7 +170,7 @@ function render(s) {
 
   // CI + rules
   $("#ci").innerHTML = s.ci.error ? `<div class="pill bad">BLOCKED: ${esc(s.ci.error)}</div>` :
-    `<table>${(s.ci.main || []).map((x) => `<tr><td>${esc(x.workflowName)}</td><td><span class="pill ${x.conclusion === "success" ? "ok" : x.conclusion ? "bad" : "info"}">${esc(x.conclusion || x.status)}</span></td><td class="mono">${esc(x.headSha.slice(0, 9))}</td><td class="small muted">${esc(x.event)}</td><td class="small"><a href="${esc(x.url)}" target="_blank" rel="noopener">${ago(x.createdAt)}</a></td></tr>`).join("")}</table>
+    `<table>${(s.ci.main || []).map((x) => `<tr><td>${esc(x.workflowName)}</td><td><span class="pill ${x.conclusion === "success" ? "ok" : x.conclusion ? "bad" : "info"}">${esc(humanize(x.conclusion || x.status))}</span></td><td class="mono">${esc(x.headSha.slice(0, 9))}</td><td class="small muted">${esc(x.event)}</td><td class="small"><a href="${esc(x.url)}" target="_blank" rel="noopener">${ago(x.createdAt)}</a></td></tr>`).join("")}</table>
      <div class="small muted" style="margin-top:8px">Last 30 runs on all branches: ${s.ci.recentFailures} failed or cancelled, ${s.ci.startupFailures} failed to start.</div>`;
   const r = s.rules;
   $("#rules").innerHTML = `<div>${r.required_checks.length} required checks · ${r.approvals} required approvals ·
