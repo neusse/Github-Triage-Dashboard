@@ -1,6 +1,6 @@
 # Development and CLI reference
 
-The dashboard process listens on loopback and manages local repository profiles and workers. Each saved repository gets a separate loopback worker when needed. `dashboard.html` and its JavaScript modules call the local API. Workers collect GitHub data using `gh` and use local Git checkouts for agent jobs.
+The dashboard process listens on loopback and manages local repository profiles and workers. Each saved repository gets a separate loopback worker when needed. The page in `web/` (`dashboard.html`, its stylesheet, and one JavaScript file per area) calls the local API. Workers collect GitHub data using `gh` and use local Git checkouts for agent jobs.
 
 ## Standalone CLI
 
