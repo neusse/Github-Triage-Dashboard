@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import jobs
 import triage
-from project_config import parse_project, target_config
+from project_config import parse_project, target_config, write_json
 
 
 class RepositoryConfigurationTest(unittest.TestCase):
@@ -284,6 +284,14 @@ class WorkerCommandTest(unittest.TestCase):
             time.sleep(4)
             self.assertFalse(marker.exists())
 
+    def test_a_timeout_error_never_repeats_the_arguments(self):
+        import sys
+        secret = "https://x-access-token:ghs_SECRET@github.com/Team/Example.git"
+        with self.assertRaises(RuntimeError) as caught:
+            jobs.run_proc([sys.executable, "-c", "import time; time.sleep(30)", secret], timeout=0.5)
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertNotIn("SECRET", str(caught.exception))
+
     def test_gh_and_the_git_it_starts_cannot_prompt(self):
         seen = {}
 
@@ -326,3 +334,49 @@ class PostDesignTest(unittest.TestCase):
                 result = jobs.post_issue(job["id"], "Design proposal for #7", {})
         self.assertEqual(result["posted"]["actions"], ["comment", f"status → {review}"])
         self.assertIn(["issue", "edit", "7", "-R", "Team/Example", "--add-label", review, "--remove-label", needed], edits)
+
+
+class JobTreeTest(unittest.TestCase):
+    @unittest.skipUnless(jobs.os.name == "nt", "the short worktree root is Windows-only")
+    def test_windows_worktrees_leave_room_for_deep_build_paths(self):
+        # The path that broke: cargo builds nng-sys through CMake, and MSBuild's tracker writes here.
+        deepest = ("target/debug/build/nng-sys-40edf541af25d693/out/build/CMakeFiles/3.24.0-rc1/"
+                   "CompilerIdC/Debug/CompilerIdC.tlog/link-cvtres.read.1.tlog")
+        with patch.object(jobs, "WORK", Path("C:/Users/someone/Github-Triage-Dashboard/work/owner-example-org/repo-example-repository")):
+            tree = jobs.job_tree("0047232683c2")
+            self.assertNotEqual(tree, jobs.JOBS_DIR / "0047232683c2" / "tree")
+            self.assertEqual(tree, jobs.job_tree("0047232683c2"))
+            self.assertLess(len(str(tree / deepest)), 240)
+
+
+class IssueRerunTest(unittest.TestCase):
+    def test_a_discarded_draft_does_not_block_a_new_run_but_a_kept_one_does(self):
+        row = {"number": 7, "title": "Example", "author": "dev", "url": "https://github.com/Team/Example/issues/7",
+               "excluded": False, "assignees": [], "stage": "triage"}
+        done = {"id": "aaaaaaaaaaaa", "type": "triage", "pr": 7, "status": "done", "dismissed": False}
+        with tempfile.TemporaryDirectory() as path:
+            write_json(Path(path) / "latest.json", {"issues": {"rows": [row]}, "prs": []})
+            saved = []
+            with patch.multiple(triage, SNAPDIR=Path(path), base_branch=lambda: "main"), \
+                 patch.multiple(jobs, save=saved.append, _wake=jobs.threading.Event()):
+                with patch.object(jobs, "list_jobs", lambda: [done]):
+                    kept = jobs.enqueue_issue("triage", [7])
+                with patch.object(jobs, "list_jobs", lambda: [{**done, "dismissed": True}]):
+                    discarded = jobs.enqueue_issue("triage", [7])
+        self.assertEqual(kept["created"], [])
+        self.assertIn("already done", kept["skipped"][0]["reason"])
+        self.assertEqual([j["pr"] for j in discarded["created"]], [7])
+
+
+class JobTreeLayoutTest(unittest.TestCase):
+    def test_a_worktree_made_before_short_paths_keeps_its_place_and_both_layouts_have_owners(self):
+        with tempfile.TemporaryDirectory() as path:
+            work = Path(path) / "work"
+            with patch.multiple(jobs, WORK=work, JOBS_DIR=work / "jobs"):
+                legacy = work / "jobs" / "aaaaaaaaaaaa" / "tree"
+                legacy.mkdir(parents=True)
+                self.assertEqual(jobs.job_tree("aaaaaaaaaaaa"), legacy)
+                self.assertEqual(jobs.tree_owner(legacy), "aaaaaaaaaaaa")
+                fresh = jobs.job_tree("bbbbbbbbbbbb")
+                self.assertEqual(jobs.tree_owner(fresh), "bbbbbbbbbbbb")
+                self.assertIsNone(jobs.tree_owner(Path(path) / "elsewhere" / "bbbbbbbbbbbb"))

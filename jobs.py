@@ -10,6 +10,7 @@ Safety model
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -125,10 +126,11 @@ def kill_tree(proc: subprocess.Popen) -> None:
 RUN_TIMEOUT_SEC = 30 * 60
 
 
-def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None,
-        timeout: float = RUN_TIMEOUT_SEC) -> str:
+def run_proc(args: list[str], cwd: Path | None = None, env: dict | None = None,
+             timeout: float = RUN_TIMEOUT_SEC) -> subprocess.CompletedProcess:
     """Run git or gh for the worker. The server runs hidden, so nothing may wait for input: stdin is closed,
-    prompts are off (also for the git that `gh repo clone` starts), and a hung command fails after `timeout`."""
+    prompts are off (also for the git that `gh repo clone` starts), and a hung command fails after `timeout`.
+    The timeout error names only the command, never its arguments: a push URL can carry a bot token."""
     if args and args[0] == "git":
         env = git_auth_env(env)
     elif args and args[0] == "gh":
@@ -141,12 +143,46 @@ def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict 
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         kill_tree(proc)
-        raise RuntimeError(f"{' '.join(args[:4])} did not finish within {timeout / 60:g} minutes and was stopped. "
+        raise RuntimeError(f"{' '.join(args[:2])} did not finish within {timeout / 60:g} minutes and was stopped. "
                            "It may have been waiting for a sign-in prompt; check `gh auth status`.") from None
-    p = subprocess.CompletedProcess(args, proc.returncode, out, err)
+    return subprocess.CompletedProcess(args, proc.returncode, out, err)
+
+
+def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None,
+        timeout: float = RUN_TIMEOUT_SEC) -> str:
+    p = run_proc(args, cwd, env, timeout)
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(args[:4])} failed: {(p.stderr or p.stdout).strip()[:600]}")
     return p.stdout
+
+
+def job_tree(jid: str) -> Path:
+    """Where a job's git worktree lives.
+
+    On Windows it sits under a short folder: work/owner-…/repo-…/jobs/<id>/tree/ plus a build's own nesting
+    (cargo's target/…/out/build/CMakeFiles/…) passes the 260-character path limit, and MSBuild's file
+    tracker then fails, so CMake reports "No CMAKE_C_COMPILER could be found" for any C dependency.
+    """
+    legacy = JOBS_DIR / jid / "tree"
+    if os.name != "nt" or legacy.exists():  # a worktree made before short paths keeps its place
+        return legacy
+    root = _short_tree_root()
+    root.mkdir(parents=True, exist_ok=True)
+    return root / jid
+
+
+def _short_tree_root() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "gtd" / hashlib.sha1(str(WORK.resolve()).encode()).hexdigest()[:8]
+
+
+def tree_owner(path: Path) -> str | None:
+    """The job a worktree belongs to, under either layout, or None."""
+    p = path.resolve()
+    if p.name == "tree" and p.parent.parent == JOBS_DIR.resolve():
+        return p.parent.name
+    if os.name == "nt" and p.parent == _short_tree_root().resolve():
+        return p.name
+    return None
 
 
 # ------------------------------------------------------------------ job store
@@ -317,7 +353,7 @@ def review_policies(ctx: Path, commit: str) -> str:
 
 def prepare(job: dict) -> tuple[Path, Path, dict]:
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     (ctx / "issues").mkdir(exist_ok=True)
     n, head, base = job["pr"], job["head"], job["base"]
@@ -433,8 +469,9 @@ def enqueue_issue(task: str, numbers: list[int], force: bool = False, digest: st
         elif r["stage"] not in ISSUE_TASKS[task]:
             skipped.append({"pr": n, "reason": f"stage is {r['stage']}; {task} applies to {', '.join(sorted(ISSUE_TASKS[task]))}"})
             continue
+        # A discarded result (dismissed) no longer blocks a new run: Discard already removed its worktree.
         dup = next((j for j in existing if j.get("type") == task and j["pr"] == n
-                    and j["status"] in ACTIVE + ("done",)), None)
+                    and (j["status"] in ACTIVE or (j["status"] == "done" and not j.get("dismissed")))), None)
         if dup and (not force or dup["status"] in ACTIVE):
             skipped.append({"pr": n, "reason": f"{task} already {dup['status']} (job {dup['id']})"})
             continue
@@ -496,7 +533,7 @@ def _free_branch(branch: str, jid: str) -> None:
         elif line == f"branch refs/heads/{branch}" and cur is not None:
             trees.append(cur)
     for t in trees:
-        owner = t.parent.name if t.parent.parent.resolve() == JOBS_DIR.resolve() else None
+        owner = tree_owner(t)
         if owner == jid:
             continue
         prev = load(owner) if owner and (JOBS_DIR / owner / "job.json").exists() else None
@@ -519,7 +556,7 @@ def _free_branch(branch: str, jid: str) -> None:
 def prepare_implement(job: dict) -> tuple[Path, Path, dict]:
     """Worktree from the target base branch, with the approved design and issue context."""
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     ensure_repo()
     base_branch = T.base_branch()
@@ -664,7 +701,7 @@ def run_gate(jid: str, tree: Path) -> list[dict]:
 
 
 def remove_impl_tree(job: dict) -> None:
-    tree = JOBS_DIR / job["id"] / "tree"
+    tree = job_tree(job["id"])
     if tree.exists():
         run(["git", "worktree", "remove", "--force", str(tree)], cwd=REPO_DIR, check=False)
         shutil.rmtree(tree, ignore_errors=True)
@@ -685,7 +722,7 @@ def publish_impl(jid: str, title: str, body: str, opts: dict) -> dict:
     if job.get("type") != "implement" or job["status"] != "done":
         raise ValueError(f"job is {job['status']}; only a finished implementation can be published")
     facts = job.get("facts") or {}
-    tree = JOBS_DIR / jid / "tree"
+    tree = job_tree(jid)
     if not tree.exists():
         raise ValueError("the working tree is gone; run the implementation again")
     title, body = (title or "").strip(), (body or "").strip()
@@ -727,8 +764,7 @@ def publish_impl(jid: str, title: str, body: str, opts: dict) -> dict:
         env["GH_TOKEN"] = token
         remote = f"https://x-access-token:{token}@github.com/{T.REPO}.git"
     branch = facts["branch"]
-    p = subprocess.run(["git", "push", remote, f"HEAD:refs/heads/{branch}"], cwd=tree, env=git_auth_env(env),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = run_proc(["git", "push", remote, f"HEAD:refs/heads/{branch}"], cwd=tree, env=env)
     if p.returncode != 0:
         msg = (p.stderr or p.stdout)[-400:]
         if env.get("GH_TOKEN"):
@@ -738,14 +774,13 @@ def publish_impl(jid: str, title: str, body: str, opts: dict) -> dict:
     f.write_text(body, encoding="utf-8")
     args = ["gh", "pr", "create", "-R", T.REPO, "--base", job["base"], "--head", branch, "--title", title,
             "--body-file", str(f)] + (["--draft"] if draft else [])
-    p = subprocess.run(args, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = run_proc(args, env=env)
     if p.returncode != 0:
         raise RuntimeError(f"branch {branch} was pushed, but opening the PR failed: {(p.stderr or p.stdout)[-400:]}")
     url = p.stdout.strip().splitlines()[-1]
     actions = [f"pushed {branch} @{found['head'][:9]}", "opened " + ("draft PR" if draft else "PR")]
     if review_status := T.LABELS.status("waiting-on-review"):
-        e = subprocess.run(["gh", "pr", "edit", url, "-R", T.REPO, "--add-label", review_status], env=env,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        e = run_proc(["gh", "pr", "edit", url, "-R", T.REPO, "--add-label", review_status], env=env)
         actions.append(f"PR → {review_status}" if e.returncode == 0
                        else "labelling the PR FAILED: " + (e.stderr or e.stdout)[-200:])
     edit = []
@@ -758,8 +793,7 @@ def publish_impl(jid: str, title: str, body: str, opts: dict) -> dict:
     edit += _special_add(labels, "claimed")
     edit += _status_swap(labels, "in-progress")
     if edit:
-        e = subprocess.run(["gh", "issue", "edit", n, "-R", T.REPO, *edit], env=env,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        e = run_proc(["gh", "issue", "edit", n, "-R", T.REPO, *edit], env=env)
         actions.append("issue updated" if e.returncode == 0
                        else "claiming the issue FAILED: " + (e.stderr or e.stdout)[-200:])
     job = update(jid, status="posted", prTitle=title, body=body,
@@ -809,7 +843,7 @@ def post_blocker(jid: str, body: str, opts: dict) -> dict:
 
 def prepare_issue(job: dict) -> tuple[Path, Path, dict]:
     jdir = JOBS_DIR / job["id"]
-    ctx, tree = jdir / "context", jdir / "tree"
+    ctx, tree = jdir / "context", job_tree(job["id"])
     ctx.mkdir(parents=True, exist_ok=True)
     main_sha = ""
     if T.base_branch():
