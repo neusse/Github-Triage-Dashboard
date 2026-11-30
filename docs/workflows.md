@@ -1,6 +1,6 @@
 # Workflow guide
 
-Use the repository selector to focus on one GitHub repository. **Overview** summarizes its active queues. **Issues**, **PR queue**, and **CI & rules** show the underlying items. **Changes** compares snapshots and lets you mark the current one as seen.
+The sidebar holds every view. **Today** covers all saved repositories. Pick a repository under **Repository** for the views below it: **Overview** summarizes its active queues, **PR queue** and **Issues** list the underlying items, and **Work** batches agent drafts. **Activity** collects what changed since your last look, alerts, CI runs, and branch rules. Mark the current snapshot as seen there. **Projects**, at the bottom of the sidebar, holds repository settings.
 
 In **Overview → Pinned issues**, choose an issue to render its GitHub description. A pinned triage report displays the latest and previous saved runs. The dashboard remembers your selection for each repository in this browser. **Close preview** clears the selection. Use **Refresh pins** to pick up changes made on GitHub.
 

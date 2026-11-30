@@ -7,7 +7,7 @@ The dashboard runs locally and connects to GitHub through the GitHub CLI. Each p
 1. Install Python 3.11 or newer, Git, and the GitHub CLI (`gh`). Run `gh auth login` with an account that can read the repositories you want to manage. Posting, publishing, and merging require the corresponding GitHub permissions.
 2. From the dashboard checkout, run `python triage.py serve`. On Windows, you can also run `start-dashboard.cmd`.
 3. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) if the browser tab does not open automatically. Use `--port 8766` if the default port is in use. Use `--no-browser` to skip opening a tab.
-4. Open **Projects → Add repository**, enter the GitHub repository as `owner/repo`, and select **Save project**. Repeat for each repository. Use the selector at the top of the dashboard to change repositories and **Today** to see work across all of them.
+4. Open **Projects → Add repository**, enter the GitHub repository as `owner/repo`, and select **Save project**. Repeat for each repository. Use **Repository** in the sidebar to change repositories and **Today** to see work across all of them.
 
 Keep the dashboard running for [scheduled triage](scheduled-triage.md). Press Ctrl+C in the terminal when you want to stop it.
 
