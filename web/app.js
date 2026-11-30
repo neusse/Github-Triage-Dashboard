@@ -14,7 +14,7 @@ function reportStarted(result, task) {
   const started = result.created.length;
   if (!started) return showErr(`Nothing started${skipped ? ". Skipped " + skipped : "."}`);
   showErr("");
-  toast(`Started ${started} ${task}${started > 1 ? "s" : ""}. Follow ${started > 1 ? "them" : "it"} under Agent runs.${skipped ? " Skipped " + skipped + "." : ""}`);
+  toast(`Started ${started} ${task}${started > 1 ? "s" : ""} with ${agentName(CFG.agent)}. Follow ${started > 1 ? "them" : "it"} under Agent runs.${skipped ? " Skipped " + skipped + "." : ""}`);
 }
 
 let toastTimer;

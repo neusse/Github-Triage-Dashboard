@@ -60,6 +60,8 @@ const kindPill = (k) => k ? `<span class="pill">${esc(k)}</span>` : "";
 function latestIssueJob(n, type) { return JOBS.find((j) => j.target === "issue" && j.pr === n && (!type || j.type === type)); }
 
 function renderWork() {
+  // Each repository picks its own agent (Projects → Default agent); say which one will run.
+  $("#agent-line").innerHTML = CFG.agent ? `Agent: <b>${esc(agentName(CFG.agent))}</b> · <a href="#projects">change</a>` : "";
   const active = JOBS.filter((j) => ACTIVE.includes(j.status)).length;
   const drafts = JOBS.filter((j) => j.status === "done").length;
   setBadge("#b-work", active ? `${active} running` : drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : "",
@@ -76,7 +78,7 @@ function renderWork() {
   $("#runs").innerHTML = JOBS.length ? `<tr><th>Item</th><th>Task</th><th>At</th><th>Status</th><th>Started</th><th>Took</th><th>Cost</th><th>Result</th><th></th></tr>` +
     JOBS.map((j) => `<tr>
       <td><span class="mono">${ghLink(j.pr, j.url)}</span><div class="small muted">${esc(j.title.slice(0, 48))}</div></td>
-      <td><span class="pill">${esc(TASK_WORD[j.type || "review"])}</span></td>
+      <td><span class="pill">${esc(TASK_WORD[j.type || "review"])}</span>${j.agent ? `<div class="small muted">${esc(agentName(j.agent))}</div>` : ""}</td>
       <td class="mono small">${j.head ? j.head.slice(0, 9) : ""}</td>
       <td>${jobPill(j)}</td>
       <td class="small">${j.started ? ago(j.started) : ago(j.created)}</td>
