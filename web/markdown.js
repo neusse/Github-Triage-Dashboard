@@ -57,6 +57,11 @@ function wireEditor(el) {
   // The editor grows with its text, so a long draft is never hidden inside a small scrolling box.
   const fit = () => { if (ta.hidden) return; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
   ta.addEventListener("input", fit);
+  // Refit when the width changes (moved between Agent runs and Today, window resized, tab shown): text rewraps.
+  let width = -1;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width !== width) { width = entry.contentRect.width; fit(); }
+  }).observe(ta);
   requestAnimationFrame(fit);
   let seq = 0;
   el.querySelectorAll("[data-mdtab]").forEach((b) => b.onclick = async () => {
