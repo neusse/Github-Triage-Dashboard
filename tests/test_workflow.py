@@ -257,3 +257,30 @@ class PullRequestWorkflowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkerCommandTest(unittest.TestCase):
+    """The worker runs hidden: a git or gh command must fail rather than wait for input forever."""
+
+    def test_a_command_that_reads_input_fails_instead_of_waiting(self):
+        import sys
+        with self.assertRaises(RuntimeError):
+            jobs.run([sys.executable, "-c", "input()"], timeout=20)
+
+    def test_a_hung_command_is_stopped_with_a_clear_error(self):
+        import sys
+        with self.assertRaisesRegex(RuntimeError, "did not finish"):
+            jobs.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+
+    def test_gh_and_the_git_it_starts_cannot_prompt(self):
+        seen = {}
+
+        def fake_run(args, **kwargs):
+            seen.update(kwargs)
+            return jobs.subprocess.CompletedProcess(args, 0, "", "")
+
+        with patch.object(jobs.subprocess, "run", fake_run):
+            jobs.run(["gh", "repo", "clone", "Team/Example", "dest"])
+        self.assertIs(seen["stdin"], jobs.subprocess.DEVNULL)
+        self.assertEqual(seen["env"]["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(seen["env"]["GCM_INTERACTIVE"], "never")

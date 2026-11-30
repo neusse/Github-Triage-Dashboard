@@ -99,16 +99,32 @@ def git_auth_env(base: dict | None = None) -> dict:
     """
     env = dict(base if base is not None else os.environ)
     gh = (shutil.which("gh") or "gh").replace("\\", "/")
-    env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "2",
+    env.update({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_CONFIG_COUNT": "2",
                 "GIT_CONFIG_KEY_0": "credential.https://github.com.helper", "GIT_CONFIG_VALUE_0": "",
                 "GIT_CONFIG_KEY_1": "credential.https://github.com.helper",
                 "GIT_CONFIG_VALUE_1": f"!'{gh}' auth git-credential"})
     return env
 
 
-def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None) -> str:
-    p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       env=git_auth_env(env) if args and args[0] == "git" else env)
+# Long enough to clone a large repository; a command still running after this is stuck, not slow.
+RUN_TIMEOUT_SEC = 30 * 60
+
+
+def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None,
+        timeout: float = RUN_TIMEOUT_SEC) -> str:
+    """Run git or gh for the worker. The server runs hidden, so nothing may wait for input: stdin is closed,
+    prompts are off (also for the git that `gh repo clone` starts), and a hung command fails after `timeout`."""
+    if args and args[0] == "git":
+        env = git_auth_env(env)
+    elif args and args[0] == "gh":
+        env = {**(env if env is not None else os.environ), "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
+               "GH_PROMPT_DISABLED": "1"}
+    try:
+        p = subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=env, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{' '.join(args[:4])} did not finish within {timeout / 60:g} minutes and was stopped. "
+                           "It may have been waiting for a sign-in prompt; check `gh auth status`.") from None
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(args[:4])} failed: {(p.stderr or p.stdout).strip()[:600]}")
     return p.stdout
