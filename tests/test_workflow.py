@@ -284,6 +284,14 @@ class WorkerCommandTest(unittest.TestCase):
             time.sleep(4)
             self.assertFalse(marker.exists())
 
+    def test_a_timeout_error_never_repeats_the_arguments(self):
+        import sys
+        secret = "https://x-access-token:ghs_SECRET@github.com/Team/Example.git"
+        with self.assertRaises(RuntimeError) as caught:
+            jobs.run_proc([sys.executable, "-c", "import time; time.sleep(30)", secret], timeout=0.5)
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertNotIn("SECRET", str(caught.exception))
+
     def test_gh_and_the_git_it_starts_cannot_prompt(self):
         seen = {}
 
