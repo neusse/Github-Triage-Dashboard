@@ -15,7 +15,7 @@ Keep the dashboard running for [scheduled triage](scheduled-triage.md). Press Ct
 
 1. Install and sign in to the `codex` or `claude` CLI on the same computer. In **Projects**, set **Default agent** for the repository and save. Projects assume [Matt Pocock’s engineering skills](https://github.com/mattpocock/skills) are available to the agents that work on them.
 2. Select **Check labels** to compare the repository with the baseline triage labels. Use [Label mappings](configuration.md#label-mappings) to adapt the dashboard to your project. Select **Create missing labels** if you want to add the standard labels to GitHub.
-3. Open **Work → Issue pipeline** and select **Draft triage** on an eligible issue. For pull requests, use **Work → PR reviews** and select **Review selected** or **Review all waiting**. You can also preview a whole pass with **Projects → Scheduled triage runs** once the project is saved.
-4. Open **Today** and select the draft, or open it from **Work → Runs**. Read or edit the result. Select **Post** when you want to send the draft to GitHub.
+3. Open **Issues**, select the **Triage** stage, and choose **Draft triage** on an eligible issue. For pull requests, open **PR queue** and choose **Draft review** on a PR, or **Draft reviews for waiting PRs**. You can also preview a whole pass with **Projects → Scheduled triage runs** once the project is saved.
+4. Open **Today** and select the draft, or open it from **Agent runs**. Read or edit the result. Select **Post** when you want to send the draft to GitHub.
 
 See the [workflow guide](workflows.md) for queue eligibility and the other draft types.

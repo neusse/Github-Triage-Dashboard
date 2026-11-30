@@ -1,6 +1,6 @@
 # Workflow guide
 
-The sidebar holds every view. **Today** covers all saved repositories. Pick a repository under **Repository** for the views below it: **Overview** summarizes its active queues, **PR queue** and **Issues** list the underlying items, and **Work** batches agent drafts. **Activity** collects what changed since your last look, alerts, CI runs, and branch rules. Mark the current snapshot as seen there. **Projects**, at the bottom of the sidebar, holds repository settings.
+The sidebar holds every view. **Today** covers all saved repositories. Pick a repository under **Repository** for the views below it: **Overview** summarizes its active queues, **PR queue** and **Issues** list the underlying items with the next action on each, and **Agent runs** lists every draft job. **Activity** collects what changed since your last look, alerts, CI runs, and branch rules. Mark the current snapshot as seen there. **Projects**, at the bottom of the sidebar, holds repository settings.
 
 In **Overview → Pinned issues**, choose an issue to render its GitHub description. A pinned triage report displays the latest and previous saved runs. The dashboard remembers your selection for each repository in this browser. **Close preview** clears the selection. Use **Refresh pins** to pick up changes made on GitHub.
 
@@ -23,10 +23,10 @@ Filter the queue by repository with the selector above it. The queue reports rep
 
 ## Triage an issue and review a design
 
-1. Open **Work → Issue pipeline**. The available stages depend on your [label mappings](configuration.md#label-mappings). Select a stage and choose **Draft triage**, **Draft scope**, or **Draft design** on an eligible issue.
-2. Open **Work → Runs** to inspect the agent’s result. Edit the comment and review any proposed label changes before clicking **Post**. Items marked `ready-for-human` are reserved for people.
+1. Open **Issues**. The stage buttons follow your [label mappings](configuration.md#label-mappings). Each row shows its next action, such as **Draft triage**, **Draft scope**, or **Draft design**. Select a stage to draft several at once: check issues and choose **selected**, **next 3**, or **all**.
+2. Open the draft from **Today**, the issue’s **Open draft** button, or **Agent runs** to inspect the agent’s result. Edit the comment and review any proposed label changes before clicking **Post**. Items marked `ready-for-human` are reserved for people.
 3. In **Design in review**, select **Review design** to read the proposal and the latest GitHub discussion. The dashboard recognizes comments starting with `Design proposal for #<issue>` or a `Design:` heading. It opens the latest maintainer proposal when available. Otherwise it shows the latest contributor proposal for reading. A configured maintainer must post or adopt it before it can be approved through the dashboard. A recorded approval for an earlier proposal blocks implementation of a newer proposal.
-4. Start implementation from the approved design. The agent works in a local worktree. The dashboard runs configured validation commands, then presents the diff and editable PR details in **Runs**. Choose **Publish PR** to push the branch, open a PR, and apply the configured GitHub updates.
+4. Start implementation from the approved design. The agent works in a local worktree. The dashboard runs configured validation commands, then presents the diff and editable PR details in **Agent runs**. Choose **Publish PR** to push the branch, open a PR, and apply the configured GitHub updates.
 
 Use **Refresh** to pick up status labels and linked PRs changed directly on GitHub. When a project has a title exclusion pattern, use the **Excluded** stage to see which open issues match it.
 
@@ -34,8 +34,8 @@ Use **Refresh** to pick up status labels and linked PRs changed directly on GitH
 
 Use **PR queue → Next action** to open a pull request, review its files, or view failing checks. Use **Update branch** when a conflict-free PR is behind its target. GitHub rebases the head you confirm, and the new head may need fresh checks and review. For a conflict, **Resolve conflicts** opens the GitHub editor. If the editor is unavailable, resolve the conflict locally or ask the author to update the branch. Use **Recheck queue** after changes on GitHub or a local push.
 
-1. Open **Work → PR reviews**. Check the PRs you want to review and select **Review selected**, or use **Review all waiting**. A PR in the main list may also offer **Draft review**.
-2. Open the completed draft in **Runs**. Edit the review and choose **Comment** or **Request changes**. A review of your own PR uses **Comment**. Posting requires your confirmation and checks that the reviewed head and base are current. Approval remains a separate action on GitHub.
+1. Open **PR queue**. Choose **Draft review** on a PR waiting for a review of its current head, or **Draft reviews for waiting PRs** to queue all of them. Each row shows its review job’s status.
+2. Open the completed draft from **Today** or **Agent runs**. Edit the review and choose **Comment** or **Request changes**. A review of your own PR uses **Comment**. Posting requires your confirmation and checks that the reviewed head and base are current. Approval remains a separate action on GitHub.
 3. A PR becomes eligible for **Land** after it passes the dashboard’s configured review and merge checks. Confirm the displayed commit to land it. The dashboard checks the live gates and current head again before asking GitHub to merge or queue the PR.
 
 [Configure review and merge requirements](configuration.md#review-requirements-and-merge-settings) for each repository.

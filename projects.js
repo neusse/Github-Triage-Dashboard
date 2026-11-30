@@ -187,7 +187,6 @@ async function loadSchedule() {
       button.onclick = async () => {
         const id = button.dataset.scheduledDraft;
         showTab("work");
-        showWorkSub("runs");
         await loadJobs();
         OPEN_JOB = id;
         renderDraft(JOBS.find((job) => job.id === id));

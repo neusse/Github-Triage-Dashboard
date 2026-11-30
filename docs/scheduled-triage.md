@@ -1,6 +1,6 @@
 # Scheduled triage
 
-Each repository can run recurring issue triage and PR review passes. A pass collects a fresh GitHub snapshot and prepares local drafts. A person reviews each draft in **Work → Runs** before posting or changing anything on GitHub.
+Each repository can run recurring issue triage and PR review passes. A pass collects a fresh GitHub snapshot and prepares local drafts. A person reviews each draft in **Today** or **Agent runs** before posting or changing anything on GitHub.
 
 ## Configure and preview a schedule
 

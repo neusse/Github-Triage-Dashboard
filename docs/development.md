@@ -40,7 +40,7 @@ The dashboard imports an existing `config.json` into a saved profile on startup 
 | Symptom | Check |
 | --- | --- |
 | GitHub snapshot fails or is stale | Check `gh auth status`, repository access, and the repository worker log. Then refresh the repository. |
-| Draft job fails | Read the result in **Work → Runs** and the job’s `agent.log`. Verify that the project’s selected agent is installed and signed in from the server’s environment. |
+| Draft job fails | Read the result in **Agent runs** and the job’s `agent.log`. Verify that the project’s selected agent is installed and signed in from the server’s environment. |
 | Implementation checks fail | Read the job’s `gate.log`. Confirm the commands from **Projects → Advanced settings** are installed and runnable in the target worktree. |
 | Dashboard cannot bind its port | Use `--port` to select a free loopback port. |
 | Schedule shows a missed slot | Check that the dashboard was running during the slot and check **Projects → Scheduled triage runs**. Use a manual pass to collect a fresh set of drafts. |
