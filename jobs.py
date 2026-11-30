@@ -547,6 +547,8 @@ def prepare_implement(job: dict) -> tuple[Path, Path, dict]:
         md += [f"---\n**{c['author']['login']}** ({c['createdAt']}):", "", c["body"], ""]
     (ctx / "issue.md").write_text("\n".join(md), encoding="utf-8")
     d = designs[-1]
+    if design_approval(iss["comments"], d)[1]:
+        raise RuntimeError("the recorded approval predates this proposal or points to another proposal")
     if job.get("designDigest") and _design_digest(d["body"]) != job["designDigest"]:
         raise RuntimeError("the design changed since you read it (edited, or a newer proposal was posted); review it again")
     (ctx / "design.md").write_text(f"Approved design, posted by {d['author']['login']} on {d['createdAt']}:\n"
@@ -1196,10 +1198,30 @@ def post_issue(jid: str, body: str, opts: dict) -> dict:
 DESIGN_STAGES = {"design-review", "design-needed", "ready-for-work"}
 
 
-def design_comments(comments: list[dict], number: int) -> list[dict]:
-    marker = re.compile(rf"^\s*Design proposal for #{number}\b", re.I)
-    return [c for c in comments if (c.get("author") or {}).get("login", "").casefold() in T.MAINTAINERS
-            and marker.search(c.get("body") or "")]
+def is_maintainer_comment(comment: dict) -> bool:
+    return (comment.get("author") or {}).get("login", "").casefold() in T.MAINTAINERS
+
+
+def design_comments(comments: list[dict], number: int, *, maintainers_only: bool = True) -> list[dict]:
+    return [c for c in comments if (not maintainers_only or is_maintainer_comment(c))
+            and T.is_design_proposal(c.get("body"), number)]
+
+
+def design_approval(comments: list[dict], proposal: dict) -> tuple[dict | None, bool]:
+    """Return the matching approval and whether the recorded approval belongs to an earlier proposal."""
+    proposal_index = comments.index(proposal)
+    for index in range(len(comments) - 1, -1, -1):
+        comment = comments[index]
+        if not is_maintainer_comment(comment):
+            continue
+        first_line = (comment.get("body") or "").lstrip().partition("\n")[0]
+        direct = re.match(r"Design approved by @[^:]+:\s+(https?://\S+#issuecomment-\d+)\b", first_line, re.I)
+        if not direct and not first_line.startswith(("**Design approved**", "Design approved by @")):
+            continue
+        if index < proposal_index or (direct and direct[1] != proposal["url"]):
+            return None, True
+        return {"by": comment["author"]["login"], "at": comment["createdAt"], "url": comment["url"]}, False
+    return None, False
 
 
 def _design_digest(body: str) -> str:
@@ -1209,31 +1231,44 @@ def _design_digest(body: str) -> str:
 
 def read_design(number: int) -> dict:
     """The current design proposal on the issue, live, with the discussion since it was posted."""
-    if not T.PROJECT.design_enabled():
-        raise ValueError("The design workflow is not configured")
     live = T.gh_json(["issue", "view", str(number), "-R", T.REPO, "--json",
                       "state,labels,comments,title,url,assignees"])
     comments = live["comments"]
-    designs = design_comments(comments, number)
+    maintainer_designs = design_comments(comments, number)
+    designs = maintainer_designs or design_comments(comments, number, maintainers_only=False)
     if not designs:
-        raise ValueError("no maintainer-posted design proposal found on the issue")
+        raise ValueError(f"No design proposal found. Look for a comment starting with "
+                         f"“Design proposal for #{number}” or a “Design:” heading.")
     d = designs[-1]
     after = comments[comments.index(d) + 1:]
     labels = [l["name"] for l in live["labels"]]
     assignees = [a["login"] for a in live["assignees"]]
-    approval = next(({"by": c["author"]["login"], "at": c["createdAt"], "url": c["url"]}
-                     for c in reversed(after)
-                     if (c.get("author") or {}).get("login", "").casefold() in T.MAINTAINERS
-                     and (c["body"] or "").startswith("Design approved by @")), None)
+    approval, stale_approval = design_approval(comments, d)
     approved = T.LABELS.has(labels, "design_approved")
     status = T.LABELS.current_status(labels)
     design_status_configured = any(T.LABELS.status(role) for role in DESIGN_STAGES)
-    stage_allows_approval = not design_status_configured or T.LABELS.role(status) in DESIGN_STAGES
+    stage_allows_approval = not design_status_configured or any(T.LABELS.role(label) in DESIGN_STAGES for label in labels)
+    issue_available = live["state"] == "OPEN" and not T.WORKFLOW.excludes(live["title"])
+    approve_reason = None
+    if not issue_available:
+        approve_reason = "The issue is closed or excluded from jobs."
+    elif not T.PROJECT.design_enabled():
+        approve_reason = "Configure Maintainers and the Design approved label in Projects to enable approval."
+    elif not maintainer_designs:
+        approve_reason = "A configured maintainer must post or adopt this contributor’s proposal before it can be approved."
+    elif not stage_allows_approval:
+        approve_reason = "The issue’s current GitHub labels do not put it in a design review stage."
+    elif viewer().casefold() not in T.MAINTAINERS:
+        approve_reason = "Sign in as a configured maintainer to approve the design."
     impl_reason = None
-    if live["state"] != "OPEN" or T.WORKFLOW.excludes(live["title"]):
+    if not issue_available:
         impl_reason = "the issue is closed or excluded from jobs"
+    elif not maintainer_designs:
+        impl_reason = "a configured maintainer must post or adopt the proposal"
     elif not approved:
         impl_reason = "the design is not approved yet"
+    elif stale_approval:
+        impl_reason = "the recorded approval belongs to another proposal; reconcile the approval label on GitHub"
     elif not T.base_branch():
         impl_reason = "the repository has no base commit"
     else:
@@ -1241,14 +1276,15 @@ def read_design(number: int) -> dict:
         impl_reason = impl_block({"designApproved": True, "assignees": assignees, "prs": other}, list_jobs())
     return {"number": number, "title": live["title"], "issueUrl": live["url"], "state": live["state"].lower(),
             "labels": labels, "status": status, "designApproved": approved, "assignees": assignees,
-            "design": {"by": d["author"]["login"], "at": d["createdAt"], "url": d["url"], "body": d["body"],
+            "design": {"by": (d.get("author") or {}).get("login", "ghost"),
+                       "at": d["createdAt"], "url": d["url"], "body": d["body"],
                        "edited": bool(d.get("includesCreatedEdit")), "digest": _design_digest(d["body"])},
             "earlierDesigns": len(designs) - 1,
             "after": [{"by": (c.get("author") or {}).get("login", "ghost"),
                        "at": c["createdAt"], "url": c["url"], "body": c["body"]} for c in after],
-            "approval": approval, "implementable": impl_reason is None, "implementReason": impl_reason,
-            "approvable": (not approved and live["state"] == "OPEN" and stage_allows_approval
-                           and not T.WORKFLOW.excludes(live["title"]) and viewer().casefold() in T.MAINTAINERS)}
+            "approval": approval, "staleApproval": approved and stale_approval,
+            "implementable": impl_reason is None, "implementReason": impl_reason,
+            "approvable": not approved and approve_reason is None, "approveReason": approve_reason}
 
 
 def approve_design(number: int, digest: str | None = None) -> dict:
@@ -1350,7 +1386,8 @@ def _live_pr(number: int, head: str) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         raise ValueError("head must be a full 40-character commit SHA")
     pr = T.gh_json(["pr", "view", str(number), "-R", T.REPO,
-                    "--json", "state,isDraft,headRefOid,mergeStateStatus,baseRefName,author"])
+                    "--json", "id,state,isDraft,headRefOid,mergeable,mergeStateStatus,baseRefName,author,"
+                    "isCrossRepository,maintainerCanModify"])
     if pr["state"] != "OPEN":
         raise ValueError(f"PR #{number} is {pr['state'].lower()}")
     if pr["headRefOid"] != head:
@@ -1371,18 +1408,36 @@ def mark_ready(number: int, head: str) -> dict:
 
 
 def rebase_pr(number: int, head: str) -> dict:
-    """Rebase the PR onto its base (GitHub's update-branch). This creates a new head, so its
-    checks rerun and it needs a review of that new head before it can land."""
+    """Ask GitHub to rebase a behind, conflict-free PR at the confirmed head."""
     pr = _live_pr(number, head)
-    if pr["baseRefName"] != T.base_branch():
-        raise ValueError(f"PR #{number} does not target {T.base_branch()}")
-    if pr["mergeStateStatus"] == "DIRTY":
-        raise ValueError(f"PR #{number} conflicts with {T.base_branch()}; the author must resolve it")
-    T.gh(["pr", "update-branch", str(number), "-R", T.REPO, "--rebase"])
-    after = T.gh_json(["pr", "view", str(number), "-R", T.REPO, "--json", "headRefOid"])["headRefOid"]
-    if after == head:
-        raise RuntimeError("GitHub accepted the rebase but the head did not change yet; refresh in a minute")
-    return {"number": number, "from": head, "head": after}
+    base = T.base_branch()
+    if pr["baseRefName"] != base:
+        raise ValueError(f"PR #{number} does not target {base}")
+    state = T.pr_branch_state(pr)
+    if state == "conflict":
+        raise ValueError(f"PR #{number} conflicts with {base}. Resolve the conflicts on the PR first.")
+    if state == "unknown":
+        raise ValueError(f"GitHub has not verified mergeability for PR #{number}. Recheck the queue.")
+    if state == "current":
+        behind = T.behind_by(base, head)
+        if behind is None:
+            raise ValueError(f"Could not verify whether PR #{number} is behind {base}. Recheck the queue.")
+        if behind == 0:
+            raise ValueError(f"PR #{number} already includes {base}. Recheck the queue.")
+    author = (pr.get("author") or {}).get("login", "").casefold()
+    T.repo_info.cache_clear()
+    can_write = T.repo_info()["viewerPermission"] in ("ADMIN", "MAINTAIN", "WRITE")
+    can_update_as_maintainer = can_write and (not pr["isCrossRepository"] or pr["maintainerCanModify"])
+    if not can_update_as_maintainer and (not author or author != viewer().casefold()):
+        raise ValueError(f"Open PR #{number} on GitHub to update the branch with an account that can write to it.")
+    data = T.graphql("""
+        mutation($id:ID!, $head:GitObjectID!) {
+          updatePullRequestBranch(input:{pullRequestId:$id, expectedHeadOid:$head, updateMethod:REBASE}) {
+            pullRequest { headRefOid }
+          }
+        }""", id=pr["id"], head=head)
+    after = data["updatePullRequestBranch"]["pullRequest"]["headRefOid"]
+    return {"number": number, "from": head, "head": after, "pending": after == head}
 
 
 def run_sync(prs: list[int]) -> list[dict]:

@@ -121,6 +121,7 @@ query($owner:String!, $name:String!, $after:String) {
         lastEditedAt editor { login }
         comments(last:6) { totalCount nodes { id url createdAt author { login } bodyText body } }
         headRefName baseRefName headRefOid mergeable mergeStateStatus reviewDecision
+        isCrossRepository maintainerCanModify
         headRepository { nameWithOwner }
         autoMergeRequest { enabledAt mergeMethod }
         labels(first:100) { nodes { name } }
@@ -153,7 +154,7 @@ query($owner:String!, $name:String!, $after:String) {
         labels(first:100) { nodes { name } }
         assignees(first:10) { nodes { login } }
         lastEditedAt editor { login }
-        comments(last:6) { totalCount nodes { id url createdAt author { login } bodyText } }
+        comments(last:6) { totalCount nodes { id url createdAt author { login } bodyText body } }
         timelineItems(last:30, itemTypes:[LABELED_EVENT]) { nodes {
           ... on LabeledEvent { createdAt label { name } }
         } }
@@ -289,16 +290,28 @@ def behind_by(base: str, head: str) -> int | None:
         return None
 
 
+def pr_branch_state(pr: dict, behind: int | None = None, *, require_current: bool = False) -> str:
+    mergeable, status = pr["mergeable"], pr["mergeStateStatus"]
+    if mergeable == "CONFLICTING" or status == "DIRTY":
+        return "conflict"
+    if mergeable == "UNKNOWN" or status == "UNKNOWN":
+        return "unknown"
+    if status == "BEHIND" or (require_current and behind):
+        return "behind"
+    return "unknown" if require_current and behind is None else "current"
+
+
 def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
     labels = label_names(pr)
     base = base_branch()
     require_current = rules["strict"]
-    conflicting = pr["mergeable"] == "CONFLICTING" or pr["mergeStateStatus"] == "DIRTY"
     status = LABELS.status_labels(labels)
     status_label = status[0] if status else None
     status_role = LABELS.role(status_label)
     head = pr["headRefOid"]
-    behind = behind_by(pr["baseRefName"], head) if require_current else None
+    merge_state = pr_branch_state(pr)
+    behind = behind_by(pr["baseRefName"], head) if require_current and merge_state in ("current", "behind") else None
+    branch_state = pr_branch_state(pr, behind, require_current=require_current)
     author = (pr["author"] or {}).get("login", "ghost")
     is_maint = author.casefold() in MAINTAINERS
 
@@ -354,18 +367,15 @@ def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
         for entry in (*pr["reviews"]["nodes"], *pr["comments"]["nodes"]) if entry
     )
     thread_ok = not rules["thread_resolution"] or unresolved == 0
-    unknown = pr["mergeable"] == "UNKNOWN" or pr["mergeStateStatus"] == "UNKNOWN"
     gates = {
         "draft": {"ok": not pr["isDraft"], "text": "draft" if pr["isDraft"] else "ready"},
         "base": {"ok": stacked_on is None,
                  "text": base if stacked_on is None else f"stacked on #{stacked_on}"
                  if isinstance(stacked_on, int) else f"on {stacked_on}"},
-        "uptodate": {"ok": not conflicting and not unknown and (not require_current or behind == 0),
-                     "text": "conflicting" if conflicting else
-                     "mergeability unknown" if unknown else
-                     "up-to-date check not required" if not require_current else
-                     "unknown" if behind is None else
-                     f"{behind} behind" if behind else "up to date"},
+        "uptodate": {"ok": branch_state == "current",
+                     "text": {"conflict": "conflicting", "unknown": "mergeability unverified",
+                              "behind": f"{behind} behind" if behind else "behind"}[branch_state]
+                     if branch_state != "current" else "up to date" if require_current else "no update required"},
         "checks": {"ok": checks_ok,
                    "text": (f"{len(required) - len(missing) - len(failed) - len(pending)}/{len(required)}"
                    + (f" failed: {', '.join(failed)}" if failed else "")
@@ -385,12 +395,12 @@ def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
         blockers.append("Draft: author must mark it ready")
     if stacked_on is not None:
         blockers.append(f"Targets {pr['baseRefName']} instead of {base}")
-    if conflicting:
+    if branch_state == "conflict":
         blockers.append(f"Conflicts with {pr['baseRefName']}")
-    elif behind:
-        blockers.append(f"Behind {pr['baseRefName']}: refresh when it reaches the front")
-    elif unknown or (require_current and behind is None):
-        blockers.append("Mergeability unknown (GitHub still computing): refresh again")
+    elif branch_state == "behind":
+        blockers.append(f"Behind {pr['baseRefName']}: update the PR branch")
+    elif branch_state == "unknown":
+        blockers.append("Mergeability unverified: recheck the queue")
     if failed:
         blockers.append(f"Required checks failed: {', '.join(failed)}")
     elif missing or pending:
@@ -405,13 +415,12 @@ def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
     waiting = status_role == "waiting-on-author"
     if waiting and not findings:
         blockers.append(f"Labelled {status_label}")
-    if pr["mergeStateStatus"] in ("BLOCKED", "BEHIND") and not blockers:
-        blockers.append("GitHub reports this PR is blocked" if pr["mergeStateStatus"] == "BLOCKED"
-                        else f"GitHub requires this PR to be up to date with {base}")
+    if pr["mergeStateStatus"] == "BLOCKED" and not blockers:
+        blockers.append("GitHub reports this PR is blocked")
     if not rules["merge_method"]:
         blockers.append("No configured merge method is enabled for this branch")
 
-    refresh_only = len(blockers) == 1 and blockers[0].startswith("Behind ")
+    refresh_only = branch_state == "behind" and len(blockers) == 1
     if not blockers:
         verdict = "ready" if author.casefold() in WORKFLOW.standing_authorization else "needs-auth"
     elif refresh_only:
@@ -436,7 +445,8 @@ def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
         "draft": pr["isDraft"], "head": head, "base": pr["baseRefName"],
         "headRef": pr["headRefName"], "stackedOn": stacked_on,
         "size": f"+{pr['additions']}/-{pr['deletions']}",
-        "commits": pr["commits"]["totalCount"], "behindBy": behind,
+        "commits": pr["commits"]["totalCount"], "behindBy": behind, "branchState": branch_state,
+        "crossRepository": pr.get("isCrossRepository", False), "maintainerCanModify": pr.get("maintainerCanModify", False),
         "labels": labels, "status": status_label, "statusRole": status_role,
         "statusAgeDays": age_days(label_applied_at(pr, status_label)) if status_label else None,
         "nextActor": STATUS_NEXT_ACTOR.get(status_role, "—"),
@@ -447,7 +457,7 @@ def evaluate_pr(pr: dict, rules: dict, prs_by_head: dict) -> dict:
         "bodyEditedAt": pr["lastEditedAt"], "bodyEditor": (pr["editor"] or {}).get("login"),
         "autoMerge": bool(pr["autoMergeRequest"]),
         "gates": gates, "blockers": blockers, "verdict": verdict, "mismatch": mismatch,
-        "reviewCurrent": clean_review or decision == "APPROVED" or assessed,
+        "reviewCurrent": clean_review or assessed or (decision == "APPROVED" and not rules["maintainer_review"]),
         "lastReview": None if not last_review else {
             "by": last_review["author"]["login"], "state": last_review["state"],
             "at": last_review["submittedAt"],
@@ -483,7 +493,12 @@ def landing_order(prs: list[dict]) -> list[dict]:
 
 # --------------------------------------------------------------- evaluate issues
 
-DESIGN_RE = re.compile(r"Design proposal for #\d+")
+def is_design_proposal(body: str, number: int) -> bool:
+    heading = next((line for line in (body or "").splitlines() if line.strip()), "")
+    return bool(re.match(rf" {{0,3}}(?:#{{1,6}}[ \t]+)?(?:\*\*)?"
+                         rf"(?:Design proposal for #{number}\b|Design:[ \t]+\S)", heading, re.I))
+
+
 STAGES = [  # workflow order: (key, label, task)
     ("triage", "Triage", "triage"),
     ("info", "Needs information", None),
@@ -538,17 +553,21 @@ def issue_stage(labels: list[str], status_role: str | None, title: str,
         return "inactive"
     if status_role == "ready-for-human" or "ready-for-human" in (label.casefold() for label in labels):
         return "ready-for-human"
+    if linked_pr or status_role in ("waiting-on-review", "ready-to-merge"):
+        return "in-review"
+    if status_role == "in-progress":
+        return "implementing"
     if PROJECT.design_enabled():
-        if LABELS.has(labels, "design_approved") and not linked_pr:
-            return "implementing" if status_role == "in-progress" else "approved"
-        if status_role == "waiting-on-author" and design_posted and not linked_pr:
+        if LABELS.has(labels, "design_approved"):
+            return "approved"
+        if status_role == "waiting-on-author" and design_posted:
             return "design-changes"
-        if status_role == "design-review" or (design_posted and not linked_pr):
+        if design_posted and status_role in (None, "triage", "design-needed", "ready-for-work"):
             return "design-posted"
-    if linked_pr or status_role in ("waiting-on-review", "ready-to-merge", "waiting-on-author"):
+    if status_role == "waiting-on-author":
         return "in-review"
     return {"design-needed": "design-needed", "ready-for-work": "ready",
-            "in-progress": "implementing", "design-review": "design-posted"}.get(status_role, "triage")
+            "design-review": "design-posted"}.get(status_role, "triage")
 
 
 def evaluate_issues(issues: list[dict], prs: list[dict]) -> dict:
@@ -595,7 +614,8 @@ def evaluate_issues(issues: list[dict], prs: list[dict]) -> dict:
         kind = min((l for l in labels if LABELS.rank(l, LABELS.kinds) < len(LABELS.kinds)),
                    key=lambda l: LABELS.rank(l, LABELS.kinds), default=None)
         design_posted = i["number"] in dashboard_designs or any(
-            DESIGN_RE.search(c["text"]) for c in row["recentComments"] if c["by"].casefold() in MAINTAINERS)
+            (c.get("author") or {}).get("login", "").casefold() in MAINTAINERS
+            and is_design_proposal(c.get("body"), i["number"]) for c in i["comments"]["nodes"])
         has_claim = LABELS.has(labels, "claimed")
         linked = pr_by_issue.get(i["number"], [])
         row.update({
@@ -663,6 +683,28 @@ def reports_issue() -> int:
     return PROJECT.reports_issue
 
 
+def report_runs(body: str) -> list[dict]:
+    body = (body or "").replace("\r\n", "\n")
+    return [{"at": at, "markdown": markdown.strip()} for at, markdown in
+            re.findall(r"<!-- report:start (\S+) -->\n(.*?)\n<!-- report:end -->", body, re.S)][:2]
+
+
+def pinned_issues() -> list[dict]:
+    data = graphql("""
+        query($owner:String!, $name:String!) {
+          repository(owner:$owner, name:$name) {
+            pinnedIssues(first:10) {
+              nodes { issue { number title url body } }
+            }
+          }
+        }""", owner=OWNER, name=NAME)
+    issues = []
+    for node in data["repository"]["pinnedIssues"]["nodes"]:
+        if node and (issue := node.get("issue")):
+            issues.append({**issue, "reports": report_runs(issue["body"])})
+    return issues
+
+
 def triage_reports() -> dict:
     n = reports_issue()
     if not n:
@@ -672,10 +714,8 @@ def triage_reports() -> dict:
     if p.returncode != 0:
         raise RuntimeError(f"could not read issue #{n}: " + (p.stderr or p.stdout).strip()[-300:])
     issue = json.loads(p.stdout)
-    body = (issue.get("body") or "").replace("\r\n", "\n")
-    reports = [{"at": at, "markdown": md.strip()} for at, md in
-               re.findall(r"<!-- report:start (\S+) -->\n(.*?)\n<!-- report:end -->", body, re.S)]
-    return {"issue": n, "url": issue.get("html_url"), "updatedAt": issue.get("updated_at"), "reports": reports[:2]}
+    return {"issue": n, "url": issue.get("html_url"), "updatedAt": issue.get("updated_at"),
+            "reports": report_runs(issue.get("body"))}
 
 
 def collect() -> dict:
@@ -1029,9 +1069,10 @@ class Handler(BaseHTTPRequestHandler):
             if not f.exists():
                 return self._send(404, b"no diff for this job", "text/plain")
             return self._send(200, f.read_bytes(), "text/plain; charset=utf-8")
-        if url.path == "/api/triage-reports":
+        if url.path in ("/api/triage-reports", "/api/pinned-issues"):
             try:
-                return self._send(200, json.dumps(triage_reports()).encode(), "application/json")
+                result = {"issues": pinned_issues()} if url.path == "/api/pinned-issues" else triage_reports()
+                return self._send(200, json.dumps(result).encode(), "application/json")
             except (ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
                 return self._send(502, json.dumps({"error": str(e)}).encode(), "application/json")
         if url.path == "/api/snapshots":

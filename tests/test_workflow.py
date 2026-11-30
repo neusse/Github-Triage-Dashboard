@@ -49,6 +49,90 @@ class RepositoryConfigurationTest(unittest.TestCase):
             parse_project({"repo": "Team/Example", "workflow": {"require_maintainer_review": True}})
 
 
+class DesignReviewTest(unittest.TestCase):
+    project = parse_project({
+        "repo": "Team/Example", "maintainers": ["alice"],
+        "labels": {"statuses": {"design-review": "design review", "in-progress": "in progress"},
+                   "design_approved": "approved design"},
+    })
+    issue_url = "https://github.com/Team/Example/issues/42"
+
+    def comment(self, body, author="alice", number=1):
+        return {"author": {"login": author}, "body": body, "createdAt": "2026-11-29T00:00:00Z",
+                "url": f"{self.issue_url}#issuecomment-{number}"}
+
+    def read_design(self, comments, labels=("design review",), project=None):
+        project = project or self.project
+        live = {"state": "OPEN", "title": "Example issue", "url": self.issue_url, "assignees": [],
+                "labels": [{"name": label} for label in labels], "comments": comments}
+        with (patch.multiple(triage, PROJECT=project, WORKFLOW=project.workflow,
+                             LABELS=project.labels, MAINTAINERS=project.maintainers),
+              patch.object(triage, "gh_json", return_value=live),
+              patch.object(jobs, "viewer", return_value="alice")):
+            return jobs.read_design(42)
+
+    def test_loads_maintainer_design_written_outside_dashboard(self):
+        design = self.comment("## Design: use the existing module (#42)\n\nThe proposal.")
+        discussion = self.comment("I read the design proposal for #42.", number=2)
+        result = self.read_design([design, discussion])
+        self.assertEqual(result["design"]["body"], design["body"])
+        self.assertEqual(len(result["after"]), 1)
+        self.assertTrue(result["approvable"])
+
+    def test_shows_contributor_proposal_without_enabling_approval(self):
+        design = self.comment("## Design proposal for #42\n\nThe proposal.", author="contributor")
+        result = self.read_design([design])
+        self.assertEqual(result["design"]["body"], design["body"])
+        self.assertFalse(result["approvable"])
+        self.assertFalse(result["implementable"])
+
+    def test_can_read_design_without_an_approval_label_mapping(self):
+        project = parse_project({"repo": "Team/Example", "maintainers": ["alice"]})
+        design = self.comment("Design proposal for #42\n\nThe proposal.")
+        result = self.read_design([design], project=project)
+        self.assertEqual(result["design"]["body"], design["body"])
+        self.assertFalse(result["approvable"])
+
+    def test_prior_approval_does_not_authorize_a_new_proposal(self):
+        first = self.comment("Design proposal for #42\n\nFirst proposal.")
+        latest = self.comment("## Design: Revised approach (#42)\n\nNew proposal.", number=3)
+        approval = self.comment("**Design approved** (maintainer decision)", number=2)
+        result = self.read_design([first, approval, latest], labels=("approved design",))
+        self.assertEqual(result["design"]["body"], latest["body"])
+        self.assertTrue(result["staleApproval"])
+        self.assertFalse(result["implementable"])
+
+    def test_prior_design_does_not_override_progress_from_github(self):
+        project = self.project
+        with patch.multiple(triage, PROJECT=project, LABELS=project.labels, WORKFLOW=project.workflow):
+            self.assertEqual(triage.issue_stage(["in progress"], "in-progress", "Example issue",
+                                               True, False, False), "implementing")
+            self.assertEqual(triage.issue_stage(["design review"], "design-review", "Example issue",
+                                               True, True, False), "in-review")
+
+
+class PinnedIssuesTest(unittest.TestCase):
+    def test_keeps_pin_order_and_recognizes_report_runs(self):
+        report = {"number": 40, "title": "Triage reports", "url": "https://github.com/Team/Example/issues/40",
+                  "body": "\r\n".join([
+                      "<!-- report:start 2026-11-30T16:00:00Z -->", "## Latest report", "<!-- report:end -->",
+                      "<!-- report:start 2026-11-30T08:00:00Z -->", "## Previous report", "<!-- report:end -->",
+                      "<!-- report:start 2026-11-29T16:00:00Z -->", "## Old report", "<!-- report:end -->",
+                  ])}
+        issue = {"number": 21, "title": "Issue tracker", "url": "https://github.com/Team/Example/issues/21",
+                 "body": "- [ ] Track #10"}
+        response = {"repository": {"pinnedIssues": {"nodes": [{"issue": issue}, None, {"issue": report}]}}}
+        with patch.object(triage, "graphql", return_value=response):
+            items = triage.pinned_issues()
+        self.assertEqual([item["number"] for item in items], [21, 40])
+        self.assertEqual(items[0]["body"], issue["body"])
+        self.assertEqual(items[0]["reports"], [])
+        self.assertEqual(items[1]["reports"], [
+            {"at": "2026-11-30T16:00:00Z", "markdown": "## Latest report"},
+            {"at": "2026-11-30T08:00:00Z", "markdown": "## Previous report"},
+        ])
+
+
 class PullRequestWorkflowTest(unittest.TestCase):
     def test_live_rules_merge_with_local_rules_on_a_branch_with_a_slash(self):
         project = parse_project({"repo": "Team/Example", "base_branch": "release/next",
@@ -98,6 +182,20 @@ class PullRequestWorkflowTest(unittest.TestCase):
               patch.object(triage, "base_branch", return_value="trunk")):
             result = triage.evaluate_pr(pr, rules, {})
             blocked = triage.evaluate_pr({**pr, "mergeStateStatus": "BLOCKED"}, rules, {})
+            for mergeable, state, branch_state, verdict in (
+                ("MERGEABLE", "BEHIND", "behind", "refresh"),
+                ("CONFLICTING", "DIRTY", "conflict", "review"),
+                ("UNKNOWN", "UNKNOWN", "unknown", "review"),
+            ):
+                with self.subTest(branch_state=branch_state):
+                    changed = triage.evaluate_pr({**pr, "mergeable": mergeable, "mergeStateStatus": state}, rules, {})
+                    self.assertEqual(changed["branchState"], branch_state)
+                    self.assertEqual(changed["verdict"], verdict)
+                    self.assertFalse(changed["gates"]["uptodate"]["ok"])
+            needs_review = triage.evaluate_pr({**pr, "reviewDecision": "APPROVED"},
+                                              {**rules, "maintainer_review": True}, {})
+            self.assertFalse(needs_review["gates"]["review"]["ok"])
+            self.assertEqual(jobs.review_candidates({"prs": [needs_review]}), [needs_review])
             for login, commit, current in (("bob", head, True), ("bob", "b" * 40, False), ("alice", head, False)):
                 with self.subTest(login=login, commit=commit):
                     comment = {
@@ -111,6 +209,29 @@ class PullRequestWorkflowTest(unittest.TestCase):
         self.assertEqual(result["mismatch"], [])
         self.assertEqual(jobs.review_candidates({"prs": [result]}), [result])
         self.assertIn("GitHub reports this PR is blocked", blocked["blockers"])
+
+    def test_conflicting_pr_never_reaches_the_branch_update_mutation(self):
+        pr = {"baseRefName": "main", "mergeable": "CONFLICTING", "mergeStateStatus": "DIRTY"}
+        with (patch.object(jobs, "_live_pr", return_value=pr),
+              patch.object(triage, "base_branch", return_value="main"),
+              patch.object(triage, "graphql") as graphql):
+            with self.assertRaisesRegex(ValueError, "Resolve the conflicts"):
+                jobs.rebase_pr(42, "a" * 40)
+            graphql.assert_not_called()
+
+    def test_branch_update_pins_head_and_reports_pending_state(self):
+        head = "a" * 40
+        pr = {"id": "PR_42", "baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND",
+              "author": {"login": "alice"}, "isCrossRepository": False}
+        with (patch.object(jobs, "_live_pr", return_value=pr),
+              patch.object(triage, "base_branch", return_value="main"),
+              patch.object(triage, "repo_info", return_value={"viewerPermission": "WRITE"}),
+              patch.object(triage, "graphql", return_value={
+                  "updatePullRequestBranch": {"pullRequest": {"headRefOid": head}}}) as graphql):
+            result = jobs.rebase_pr(42, head)
+        self.assertTrue(result["pending"])
+        self.assertEqual(graphql.call_args.kwargs, {"id": "PR_42", "head": head})
+        self.assertIn("expectedHeadOid:$head", graphql.call_args.args[0])
 
     def test_snapshot_diff_refuses_another_repo_or_branch(self):
         with self.assertRaisesRegex(ValueError, "same repository and base branch"):
