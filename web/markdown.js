@@ -54,12 +54,21 @@ function mdEditor(body, readonly) {
 function wireEditor(el) {
   const ta = el.querySelector("#dr-body"), pv = el.querySelector(".md-preview"), note = el.querySelector(".md-tabnote");
   if (!ta || !pv) return;
+  // The editor grows with its text, so a long draft is never hidden inside a small scrolling box.
+  const fit = () => { if (ta.hidden) return; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
+  ta.addEventListener("input", fit);
+  // Refit when the width changes (moved between Agent runs and Today, window resized, tab shown): text rewraps.
+  let width = -1;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width !== width) { width = entry.contentRect.width; fit(); }
+  }).observe(ta);
+  requestAnimationFrame(fit);
   let seq = 0;
   el.querySelectorAll("[data-mdtab]").forEach((b) => b.onclick = async () => {
     const tab = b.dataset.mdtab, my = ++seq;
     el.querySelectorAll("[data-mdtab]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     note.textContent = ""; ta.hidden = tab !== "write"; pv.hidden = tab === "write";
-    if (tab === "write") return ta.focus();
+    if (tab === "write") { fit(); return ta.focus(); }
     if (tab === "preview") { pv.innerHTML = md(ta.value); return; }
     pv.innerHTML = `<div class="note"><span class="spin"></span>Asking GitHub to render it…</div>`;
     try {
