@@ -1207,8 +1207,9 @@ def post_issue(jid: str, body: str, opts: dict) -> dict:
             edit += ["--remove-label", T.LABELS.special["maintainer_decision"]]
             actions.append("decision recorded")
     elif job["type"] == "design":
-        if body:
-            edit += _status_swap(labels, "design-review")
+        if body and (swap := _status_swap(labels, "design-review")):
+            edit += swap
+            actions.append(f"status → {T.LABELS.status('design-review')}")
         if opts.get("claim"):
             edit += ["--add-assignee", "@me", *_special_add(labels, "claimed")]
             actions.append("claimed")
