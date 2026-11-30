@@ -294,6 +294,13 @@ async function refreshAll() {
   }
 }
 
+// A new snapshot for the open item's repository re-renders its detail. Drafts keep their own editor state.
+window.todaySnapshotChanged = () => {
+  const item = findTodayItem(todaySelected);
+  if (inboxPanel.hidden || !item || todayInfo.dataset.key !== item.key || ["draft", "run"].includes(item.kind)) return;
+  if (item.repo.toLowerCase() === SNAP?.repo.toLowerCase()) openTodayItem(item);
+};
+
 // Returning to Today re-opens the selection: another tab may have switched the repository meanwhile.
 window.openInbox = () => {
   todayInfo.dataset.key = "";

@@ -686,7 +686,9 @@ function render(s) {
     CANDS = [];
     $("#draft").hidden = true;
   }
+  const snapshotChanged = SNAP?.file !== s.file || SNAP?.repo !== s.repo;
   SNAP = s;
+  if (snapshotChanged) setTimeout(() => window.todaySnapshotChanged?.());  // after this render finishes
   if (!$("#p-overview").hidden && pinnedState.repo !== s.repo) loadPinnedIssues();
   for (const [number, update] of branchUpdates) {
     if (!s.prs.some((p) => p.number === number && p.head === update.head) || update.until <= Date.now()) {
@@ -1622,34 +1624,41 @@ async function load() {
     render(snap); showErr(""); loadChanges();
   } catch (e) { showErr("Could not load snapshot: " + e.message); }
 }
-let refreshRequest;
+// One refresh at a time per repository. A refresh started for another repository is not reused,
+// and its result is dropped if the user has switched away by the time it finishes.
+let refreshRequest = null, refreshRoute = "";
 function refresh() {
-  refreshRequest ??= refreshSnapshot().finally(() => { refreshRequest = null; });
+  if (!refreshRequest || refreshRoute !== PROJECT_ROUTE) {
+    refreshRoute = PROJECT_ROUTE;
+    const request = refreshSnapshot(PROJECT_ROUTE).finally(() => { if (refreshRequest === request) refreshRequest = null; });
+    refreshRequest = request;
+  }
   return refreshRequest;
 }
 
-async function refreshSnapshot() {
+async function refreshSnapshot(route) {
   const controls = [[$("#refresh"), "Refresh"], [$("#pr-recheck"), "Recheck queue"]];
   const previous = SNAP?.file;
   for (const [button] of controls) { button.disabled = true; button.textContent = "Refreshing…"; }
   try {
-    const r = await projectFetch("/api/refresh", { method: "POST", headers: { "X-Triage": "1" } });
+    const r = await fetch(route + "/api/refresh", { method: "POST", headers: { "X-Triage": "1" } });
     let body = await r.json();
     if (r.status === 409 && body.error === "refresh already running") {
       // A GitHub write starts a background refresh. Reuse it if it won the race.
       for (let attempt = 0; attempt < 15; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        const snapshot = await projectFetch("/api/snapshot", { cache: "no-store" });
+        const snapshot = await fetch(route + "/api/snapshot", { cache: "no-store" });
         if (!snapshot.ok) continue;
         const latest = await snapshot.json();
         if (latest.file && latest.file !== previous) { body = latest; break; }
       }
       if (body.error) throw new Error("A refresh is still running. Recheck in a moment.");
     } else if (!r.ok) throw new Error(body.error || r.statusText);
+    if (route !== PROJECT_ROUTE) return false;  // the user switched repositories meanwhile
     render(body); showErr(""); loadChanges();
     if (!$("#p-overview").hidden) loadPinnedIssues(true);
     return true;
-  } catch (e) { showErr("Refresh failed; showing the previous snapshot. " + e.message); }
+  } catch (e) { if (route === PROJECT_ROUTE) showErr("Refresh failed; showing the previous snapshot. " + e.message); }
   finally {
     for (const [button, label] of controls) { button.disabled = false; button.textContent = label; }
   }
