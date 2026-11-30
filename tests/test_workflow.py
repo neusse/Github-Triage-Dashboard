@@ -257,3 +257,46 @@ class PullRequestWorkflowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkerCommandTest(unittest.TestCase):
+    """The worker runs hidden: a git or gh command must fail rather than wait for input forever."""
+
+    def test_a_command_that_reads_input_fails_instead_of_waiting(self):
+        import sys
+        with self.assertRaises(RuntimeError):
+            jobs.run([sys.executable, "-c", "input()"], timeout=20)
+
+    def test_a_hung_command_is_stopped_with_a_clear_error(self):
+        import sys
+        with self.assertRaisesRegex(RuntimeError, "did not finish"):
+            jobs.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+
+    def test_a_timeout_also_stops_the_commands_children(self):
+        import sys
+        import time
+        with tempfile.TemporaryDirectory() as path:
+            marker = Path(path) / "child-still-running"
+            child = f"import time, pathlib; time.sleep(3); pathlib.Path({str(marker)!r}).write_text('x')"
+            parent = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)"
+            with self.assertRaisesRegex(RuntimeError, "did not finish"):
+                jobs.run([sys.executable, "-c", parent], timeout=1)
+            time.sleep(4)
+            self.assertFalse(marker.exists())
+
+    def test_gh_and_the_git_it_starts_cannot_prompt(self):
+        seen = {}
+
+        class FakePopen:
+            def __init__(self, args, **kwargs):
+                seen.update(kwargs)
+                self.returncode = 0
+
+            def communicate(self, timeout=None):
+                return "", ""
+
+        with patch.object(jobs.subprocess, "Popen", FakePopen):
+            jobs.run(["gh", "repo", "clone", "Team/Example", "dest"])
+        self.assertIs(seen["stdin"], jobs.subprocess.DEVNULL)
+        self.assertEqual(seen["env"]["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(seen["env"]["GCM_INTERACTIVE"], "never")

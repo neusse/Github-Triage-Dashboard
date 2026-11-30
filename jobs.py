@@ -15,6 +15,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -99,16 +100,50 @@ def git_auth_env(base: dict | None = None) -> dict:
     """
     env = dict(base if base is not None else os.environ)
     gh = (shutil.which("gh") or "gh").replace("\\", "/")
-    env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "2",
+    env.update({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_CONFIG_COUNT": "2",
                 "GIT_CONFIG_KEY_0": "credential.https://github.com.helper", "GIT_CONFIG_VALUE_0": "",
                 "GIT_CONFIG_KEY_1": "credential.https://github.com.helper",
                 "GIT_CONFIG_VALUE_1": f"!'{gh}' auth git-credential"})
     return env
 
 
-def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None) -> str:
-    p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       env=git_auth_env(env) if args and args[0] == "git" else env)
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Stop a command and everything it started: `gh repo clone` leaves git running if only gh is killed,
+    and that git would keep writing to the checkout after its job is marked failed."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    proc.kill()
+    proc.communicate()
+
+
+# Long enough to clone a large repository; a command still running after this is stuck, not slow.
+RUN_TIMEOUT_SEC = 30 * 60
+
+
+def run(args: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None,
+        timeout: float = RUN_TIMEOUT_SEC) -> str:
+    """Run git or gh for the worker. The server runs hidden, so nothing may wait for input: stdin is closed,
+    prompts are off (also for the git that `gh repo clone` starts), and a hung command fails after `timeout`."""
+    if args and args[0] == "git":
+        env = git_auth_env(env)
+    elif args and args[0] == "gh":
+        env = {**(env if env is not None else os.environ), "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
+               "GH_PROMPT_DISABLED": "1"}
+    proc = subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, encoding="utf-8", errors="replace", env=env,
+                            start_new_session=os.name != "nt")  # own process group, so a timeout can stop all of it
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(proc)
+        raise RuntimeError(f"{' '.join(args[:4])} did not finish within {timeout / 60:g} minutes and was stopped. "
+                           "It may have been waiting for a sign-in prompt; check `gh auth status`.") from None
+    p = subprocess.CompletedProcess(args, proc.returncode, out, err)
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(args[:4])} failed: {(p.stderr or p.stdout).strip()[:600]}")
     return p.stdout
