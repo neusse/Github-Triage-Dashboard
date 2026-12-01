@@ -920,7 +920,9 @@ def parse_issue(text: str) -> dict:
 def agent_command(executable: str, cfg: dict, ctx: Path, jdir: Path, is_impl: bool, tree: Path) -> list[str]:
     if cfg["agent"] == "claude":
         allowed = [*IMPL_ALLOWED, *(f"Bash({shlex.join(cmd)})" for cmd in T.WORKFLOW.gate_commands)] if is_impl else ALLOWED_TOOLS
-        args = [executable, "-p", "--output-format", "json", "--no-session-persistence",
+        # stream-json keeps every message: a background task can wake the agent after it has answered,
+        # and then the final message is not the answer (see agent_text).
+        args = [executable, "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
                 "--permission-mode", "dontAsk", "--strict-mcp-config",
                 "--add-dir", str(ctx),
                 "--allowedTools", *allowed,
@@ -968,15 +970,26 @@ def agent_environment(cfg: dict, is_impl: bool) -> dict:
 
 
 def agent_result(agent: str, stdout: str, returncode: int, jdir: Path) -> dict:
+    """The agent's result event plus `messages`: every assistant text, in order."""
     if agent == "claude":
-        (jdir / "agent.json").write_text(stdout, encoding="utf-8")
-        try:
-            result = json.loads(stdout)
-            if isinstance(result, dict):
-                return result
-        except ValueError:
-            pass
-        raise RuntimeError(f"Claude exited {returncode} without a JSON result; see agent.log")
+        (jdir / "agent.jsonl").write_text(stdout, encoding="utf-8")
+        result, messages = None, []
+        for line in stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "assistant":
+                messages += [block.get("text", "") for block in (event.get("message") or {}).get("content") or []
+                             if isinstance(block, dict) and block.get("type") == "text" and block.get("text")]
+            elif event.get("type") == "result":
+                result = event
+        if result is None:
+            raise RuntimeError(f"Claude exited {returncode} without a result event; see agent.log")
+        (jdir / "agent.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+        return {**result, "messages": messages}
 
     final = jdir / "agent-output.txt"
     result = {"result": final.read_text(encoding="utf-8") if final.is_file() else "",
@@ -984,7 +997,21 @@ def agent_result(agent: str, stdout: str, returncode: int, jdir: Path) -> dict:
     (jdir / "agent.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     if not result["result"].strip() and not returncode:
         raise RuntimeError("Codex returned no final message; see agent.log")
-    return result
+    return {**result, "messages": [result["result"]]}
+
+
+def agent_text(res: dict, pattern: re.Pattern) -> str:
+    """The latest message that holds the expected answer block.
+
+    A headless agent can be woken again after it answers (a background test run or monitor finishing),
+    and its final message is then a short note such as "the PR body above is final". Searching every
+    message from the last back finds the answer itself; without a match, the final message is returned
+    so the parser reports the format failure.
+    """
+    for text in reversed(res.get("messages") or []):
+        if pattern.search(text):
+            return text
+    return res.get("result", "") or ""
 
 
 def commit_codex_changes(tree: Path, draft: dict, env: dict) -> None:
@@ -1044,7 +1071,8 @@ def execute(jid: str) -> None:
             detail = res.get("result") or res.get("subtype") or "see agent.log"
             raise RuntimeError(f"{agent} error (exit {proc.returncode}): {str(detail)[:400]}")
         if is_impl:
-            out = parse_impl(res.get("result", ""))
+            answer = agent_text(res, PR_OUT_RE)
+            out = parse_impl(answer)
             found = inspect_branch(tree, facts["main"])
             if agent == "codex" and found["uncommitted"]:
                 commit_codex_changes(tree, out, env)
@@ -1054,8 +1082,7 @@ def execute(jid: str) -> None:
             if found["head"] == facts["startHead"]:
                 # A deliberate stop (the design cannot be built as written) is a result, not a crash:
                 # keep the agent's reasoning so the maintainer can read it and post the blocker.
-                text = res.get("result", "") or ""
-                explanation = text.split("===PR===")[0].strip() or out["summary"] or "The agent made no commits and gave no reason."
+                explanation = answer.split("===PR===")[0].strip() or out["summary"] or "The agent made no commits and gave no reason."
                 draft = (f"Implementation stopped at `{job['base']}` `{facts['main'][:7]}`.\n\n"
                          + (out["body"] or explanation))
                 update(jid, status="stopped", finished=now_iso(), explanation=explanation, body=draft,
@@ -1067,11 +1094,11 @@ def execute(jid: str) -> None:
             update(jid, status="done", finished=now_iso(), gate=gate, implHead=found["head"],
                    gateOk=all(g["ok"] for g in gate) and not found["uncommitted"] and not found["mergeCommits"])
         elif is_review:
-            body, decision, summary = parse(res.get("result", ""))
+            body, decision, summary = parse(agent_text(res, OUT_RE))
             update(jid, status="done", finished=now_iso(), costUsd=cost, body=body,
                    decision=decision, summary=summary, turns=res.get("num_turns"))
         else:
-            out = parse_issue(res.get("result", ""))
+            out = parse_issue(agent_text(res, ISSUE_OUT_RE))
             if job["type"] == "triage":  # never let the agent claim, track or close
                 protected = {name.casefold() for name in T.LABELS.special.values()}
                 out["labelsAdd"] = [l for l in out["labelsAdd"]
