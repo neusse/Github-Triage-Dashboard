@@ -380,3 +380,43 @@ class JobTreeLayoutTest(unittest.TestCase):
                 fresh = jobs.job_tree("bbbbbbbbbbbb")
                 self.assertEqual(jobs.tree_owner(fresh), "bbbbbbbbbbbb")
                 self.assertIsNone(jobs.tree_owner(Path(path) / "elsewhere" / "bbbbbbbbbbbb"))
+
+
+class AgentOutputTest(unittest.TestCase):
+    """A background task can wake a headless agent after it answers; the answer is then not the last message."""
+
+    @staticmethod
+    def stream(*texts, final):
+        import json as _json
+        lines = [_json.dumps({"type": "system", "subtype": "init"})]
+        lines += [_json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": t}]}}) for t in texts]
+        lines.append(_json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 2,
+                                  "total_cost_usd": 2.95, "result": final}))
+        return "\n".join(lines)
+
+    def test_the_pr_block_is_found_when_a_late_wake_up_ends_the_run(self):
+        answer = "Done.\n===PR===\n## Summary\nLand patterns.\n===END===\nTITLE: feat(guidance): land patterns (#502)\nSUMMARY: one line"
+        late = "The test monitor that just expired was watching the first test run. The PR body above is final."
+        with tempfile.TemporaryDirectory() as path:
+            res = jobs.agent_result("claude", self.stream("Working on it.", answer, late, final=late), 0, Path(path))
+            self.assertEqual(res["total_cost_usd"], 2.95)
+            self.assertTrue((Path(path) / "agent.jsonl").is_file())
+        out = jobs.parse_impl(jobs.agent_text(res, jobs.PR_OUT_RE))
+        self.assertEqual(out["prTitle"], "feat(guidance): land patterns (#502)")
+        self.assertEqual(out["body"], "## Summary\nLand patterns.")
+        # The old behaviour, parsing only the final message, lost the PR text.
+        self.assertEqual(jobs.parse_impl(res["result"])["prTitle"], "")
+
+    def test_a_review_answered_before_a_late_message_still_parses(self):
+        review = "===REVIEW===\nLooks right.\n===END===\nDECISION: COMMENT\nSUMMARY: no findings"
+        with tempfile.TemporaryDirectory() as path:
+            res = jobs.agent_result("claude", self.stream(review, "Leftover wake-up; nothing changed.",
+                                                          final="Leftover wake-up; nothing changed."), 0, Path(path))
+        self.assertEqual(jobs.parse(jobs.agent_text(res, jobs.OUT_RE)), ("Looks right.", "COMMENT", "no findings"))
+
+    def test_no_answer_anywhere_still_reports_the_format_failure(self):
+        with tempfile.TemporaryDirectory() as path:
+            res = jobs.agent_result("claude", self.stream("No block here.", final="No block here."), 0, Path(path))
+            self.assertIn("did not follow the format", jobs.parse_impl(jobs.agent_text(res, jobs.PR_OUT_RE))["summary"])
+            with self.assertRaises(RuntimeError):
+                jobs.agent_result("claude", '{"type": "system"}', 1, Path(path))
