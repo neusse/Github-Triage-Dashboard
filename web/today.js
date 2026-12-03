@@ -66,7 +66,7 @@ function renderLanding() {
     return;
   }
   const many = inboxData.projects.length > 1;
-  box.innerHTML = `<h2>Next to land <small>first in each repository’s suggested landing order · select for the full gate check</small></h2>
+  box.innerHTML = `<h2>Next to land <small>shared selection or first suggested candidate for each repository · select for the full gate check</small></h2>
     <div class="land-cards">${landingItems.map((p) => `
       <button type="button" class="land-card" data-key="${esc(p.key)}" aria-selected="${p.key === todaySelected}">
         <div class="small muted">${many ? esc(shortRepo(p.repo)) + " · " : ""}${p.open} open PR${p.open === 1 ? "" : "s"}</div>
