@@ -82,7 +82,7 @@ def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None
                                       "url": issue["url"], "status": issue.get("status"), "priority": issue.get("priority"),
                                       "priorityRank": issue.get("priorityRank"), "assignees": issue.get("assignees", []),
                                       "at": issue.get("updatedAt") or ""})
-            if snap.get("prs"):  # the snapshot lists PRs in suggested landing order
+            if snap.get("prs") and snap["prs"][0].get("gates", {}).get("selection", {}).get("ok", True):
                 top = snap["prs"][0]
                 landing.append({"repo": repo, "number": top["number"], "title": top["title"], "url": top["url"],
                                 "author": top.get("author"), "verdict": top.get("verdict"), "head": top["head"],

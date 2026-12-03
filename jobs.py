@@ -1419,6 +1419,13 @@ def approve_design(number: int, digest: str | None = None) -> dict:
     return {"number": number, "approved": design_url, "status": T.LABELS.status(next_role)}
 
 
+def require_landing_selection(number):
+    T.repo_info.cache_clear()
+    gate = T.landing_gate(T.repo_info(), number)
+    if gate and not gate["ok"]:
+        raise ValueError(gate["text"])
+
+
 def land_pr(number: int, head: str) -> dict:
     """Recheck the live gates and submit a merge pinned to the head the user confirmed."""
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
@@ -1436,6 +1443,7 @@ def land_pr(number: int, head: str) -> dict:
         raise ValueError(f"head moved: you saw {head[:9]}, the PR is now at {ev['head'][:9]}; refresh and look again")
     if ev["verdict"] not in ("ready", "needs-auth"):
         raise ValueError("not landable on this head: " + "; ".join(ev["blockers"] or [ev["verdict"]]))
+    require_landing_selection(number)
     n = str(number)
     authorized = None
     method = rules["merge_method"]
@@ -1517,6 +1525,7 @@ def rebase_pr(number: int, head: str) -> dict:
     can_update_as_maintainer = can_write and (not pr["isCrossRepository"] or pr["maintainerCanModify"])
     if not can_update_as_maintainer and (not author or author != viewer().casefold()):
         raise ValueError(f"Open PR #{number} on GitHub to update the branch with an account that can write to it.")
+    require_landing_selection(number)
     data = T.graphql("""
         mutation($id:ID!, $head:GitObjectID!) {
           updatePullRequestBranch(input:{pullRequestId:$id, expectedHeadOid:$head, updateMethod:REBASE}) {

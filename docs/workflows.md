@@ -4,6 +4,19 @@ The sidebar holds every view. **Today** covers all saved repositories. Pick a re
 
 In **Overview → Pinned issues**, choose an issue to render its GitHub description. A pinned triage report displays the latest and previous saved runs. The dashboard remembers your selection for each repository in this browser. **Close preview** clears the selection. Use **Refresh pins** to pick up changes made on GitHub.
 
+## Shared landing selection
+
+Create the GitHub repository label `landing:next` to opt in. Have one coordinator
+apply it to the next open PR. Everyone sees the same selection in the project
+overview and Today view after refresh. Maintainers can propose a change in the
+PR discussion. A selection identifies which branch to update or land. Existing
+review, CI, authorization and head checks still apply.
+
+When no open PR is selected or several are labelled, branch updates and merges
+in the dashboard pause until the coordinator selects one. The server reads the
+selection again when a maintainer clicks either action. Removing the label
+definition from the repository restores the ordinary suggested order.
+
 ## Work from Today
 
 **Today** is where the dashboard opens. It lists everything that needs you across saved repositories, in the order to work it. Select an item to open it in the detail pane beside the queue. If the item belongs to another repository, the dashboard switches to that repository without reloading the page.

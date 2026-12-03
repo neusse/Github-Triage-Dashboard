@@ -93,6 +93,9 @@ def repo_info() -> dict:
         query($owner:String!, $name:String!) {
           repository(owner:$owner, name:$name) {
             defaultBranchRef { name }
+            landing: label(name:"landing:next") {
+              pullRequests(first:2, states:OPEN) { totalCount nodes { number } }
+            }
             hasIssuesEnabled isEmpty viewerPermission
             mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed
           }
@@ -100,6 +103,19 @@ def repo_info() -> dict:
     if not data.get("repository"):
         raise ValueError(f"GitHub repository {REPO} is unavailable")
     return data["repository"]
+
+
+def landing_gate(info, number):
+    """The label definition opts a repository in. Exactly one open PR can act."""
+    label = info.get("landing")
+    if label is None:
+        return None
+    prs = label["pullRequests"]
+    if prs["totalCount"] == 1:
+        selected = prs["nodes"][0]["number"]
+        return {"ok": number == selected, "text": f"Selected PR #{selected}"}
+    return {"ok": False, "text": "Select one open PR with landing:next" if not prs["totalCount"]
+            else "Multiple open PRs have landing:next. Select one before landing."}
 
 
 def base_branch() -> str:
@@ -741,6 +757,15 @@ def collect() -> dict:
                if (p.get("headRepository") or {}).get("nameWithOwner", "").casefold() == REPO.casefold()}
     prs = [evaluate_pr(p, rules, by_head) for p in raw_prs]
     order = landing_order(prs)
+    for p in prs:
+        gate = landing_gate(info, p["number"])
+        if gate is not None:
+            p["gates"]["selection"] = gate
+            if not gate["ok"]:
+                p["blockers"].insert(0, gate["text"])
+                if p["verdict"] in ("ready", "needs-auth", "refresh"):
+                    p["verdict"] = "parked"
+    order.sort(key=lambda p: not p["gates"].get("selection", {"ok": True})["ok"])
     issues = evaluate_issues(paged(ISSUE_QUERY, "issues") if info["hasIssuesEnabled"] else [], prs)
     alerts = []
     for p in prs:

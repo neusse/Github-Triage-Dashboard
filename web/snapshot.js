@@ -1,6 +1,7 @@
 // Renders one repository's snapshot: Overview, PR queue, alerts, CI, and branch rules.
 
 function nextStep(p) {
+  if (p.gates.selection?.ok === false) return { text: p.gates.selection.text };
   if (!p.gates.base.ok) return { text: `Check the PR’s target branch. This queue lands into ${SNAP.baseBranch}.` };
   if (prBranchState(p) === "conflict") return { text: `Resolve conflicts with ${p.base} on GitHub or update the PR branch locally. Recheck the queue after pushing the resolution.` };
   if (prBranchState(p) === "unknown") return { text: "Recheck the queue once GitHub has calculated mergeability." };
@@ -127,14 +128,15 @@ function render(s) {
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => showTab(b.dataset.go));
 
   // Top candidate
-  const top = prs[0];
+  const first = prs[0];
+  const top = first?.gates.selection?.ok === false ? null : first;
   $("#candidate").innerHTML = top
-    ? `<h2>Top candidate to land <small>first in the suggested landing order</small></h2>${prCardHtml(top)}`
-    : `<h2>Top candidate</h2><div class="empty">No open pull requests.</div>`;
+    ? `<h2>Top candidate to land <small>${top.gates.selection ? "selected on GitHub" : "first in the suggested landing order"}</small></h2>${prCardHtml(top)}`
+    : `<h2>Top candidate</h2><div class="empty">${esc(first?.gates.selection?.text || "No open pull requests.")}</div>`;
 
   // Up next
-  $("#upnext").innerHTML = prs.length > 1 ? prs.slice(1).map((p, i) => `
-    <div class="upnext-row" style="cursor:pointer" data-go="prs"><span class="mono muted">${i + 2}.</span><span class="mono">${ghLink(p.number, p.url)}</span>
+  $("#upnext").innerHTML = prs.length > (top ? 1 : 0) ? prs.slice(top ? 1 : 0).map((p, i) => `
+    <div class="upnext-row" style="cursor:pointer" data-go="prs"><span class="mono muted">${i + (top ? 2 : 1)}.</span><span class="mono">${ghLink(p.number, p.url)}</span>
       <span>${esc(p.title)}<div class="small muted">${esc(p.author)} · ${esc(p.blockers[0] || "no blockers")}${p.blockers.length > 1 ? ` (+${p.blockers.length - 1} more)` : ""}</div></span>
       ${verdictPill(p)}</div>`).join("") : `<div class="empty">Nothing else in the queue.</div>`;
   document.querySelectorAll("#upnext [data-go]").forEach((r) => r.onclick = (e) => { if (e.target.tagName !== "A") showTab("prs"); });

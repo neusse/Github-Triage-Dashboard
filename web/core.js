@@ -60,7 +60,7 @@ const VERDICT = {
   "author": ["bad", "Waiting on author", "var(--bad)"],
   "parked": ["", "Parked", "var(--muted)"],
 };
-const GATE_NAMES = { draft: "Draft", base: "Base", uptodate: "Branch", checks: "Checks", review: "Review", threads: "Threads" };
+const GATE_NAMES = { draft: "Draft", base: "Base", uptodate: "Branch", checks: "Checks", review: "Review", threads: "Threads", selection: "Landing selection" };
 
 function ago(iso) {
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -88,6 +88,7 @@ function prBranchState(p) {
 }
 
 function canUpdateBranch(p) {
+  if (p.gates.selection?.ok === false) return false;
   return (SNAP.canLand && (!p.crossRepository || p.maintainerCanModify)) ||
     Boolean(VIEWER && VIEWER.toLowerCase() === p.author.toLowerCase());
 }
