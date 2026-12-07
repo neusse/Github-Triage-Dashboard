@@ -1426,6 +1426,28 @@ def require_landing_selection(number):
         raise ValueError(gate["text"])
 
 
+def select_landing(number: int) -> dict:
+    """Apply landing:next to this PR when no open PR holds it. Never moves a selection someone else made."""
+    T.repo_info.cache_clear()
+    info = T.repo_info()
+    if info.get("landing") is None:
+        raise ValueError("This repository does not use landing:next; PRs land in the suggested order.")
+    if info["viewerPermission"] not in ("ADMIN", "MAINTAIN", "WRITE"):
+        raise ValueError("The signed-in GitHub account does not have write access to label PRs")
+    selected = [p["number"] for p in info["landing"]["pullRequests"]["nodes"]]
+    if info["landing"]["pullRequests"]["totalCount"] > 1:
+        raise ValueError("Multiple open PRs have landing:next. Remove the extra labels on GitHub first.")
+    if selected == [number]:
+        return {"number": number, "selected": True}
+    if selected:
+        raise ValueError(f"PR #{selected[0]} is already selected. Land it or remove its landing:next label first.")
+    live = T.gh_json(["pr", "view", str(number), "-R", T.REPO, "--json", "state"])
+    if live["state"] != "OPEN":
+        raise ValueError(f"PR #{number} is {live['state'].lower()}")
+    T.gh(["pr", "edit", str(number), "-R", T.REPO, "--add-label", "landing:next"])
+    return {"number": number, "selected": True}
+
+
 def land_pr(number: int, head: str) -> dict:
     """Recheck the live gates and submit a merge pinned to the head the user confirmed."""
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
