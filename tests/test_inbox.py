@@ -128,3 +128,19 @@ class InboxTest(unittest.TestCase):
                 write_json(root / "work" / scoped / "jobs" / job_id / "job.json", job)
             data = build_inbox([project], root, at(9, 40))
             self.assertEqual(sorted(d["number"] for d in data["drafts"]), [10, 12, 20])
+
+    def test_moot_drafts_is_the_one_rule_for_today_and_agent_runs(self):
+        from work_queue import moot_drafts
+        snap = {"generatedAt": at(9, 30).isoformat(), "prs": [{"number": 10}],
+                "issues": {"rows": [{"number": 20}]}}
+        jobs = [
+            {"id": "open-pr", "type": "review", "pr": 10, "status": "done", "finished": at(9).isoformat()},
+            {"id": "merged-pr", "type": "review", "pr": 11, "status": "done", "finished": at(9).isoformat()},
+            {"id": "newer", "type": "review", "pr": 12, "status": "done", "finished": at(9, 35).isoformat()},
+            {"id": "closed-issue", "type": "design", "pr": 21, "status": "done", "finished": at(9).isoformat()},
+            {"id": "posted", "type": "review", "pr": 11, "status": "posted", "finished": at(9).isoformat()},
+            {"id": "running", "type": "review", "pr": 11, "status": "running", "created": at(9).isoformat()},
+        ]
+        self.assertEqual(moot_drafts(jobs, snap), {"merged-pr", "closed-issue"})
+        self.assertEqual(moot_drafts(jobs, {"prs": []}), set())  # no snapshot time: hide nothing
+        self.assertEqual(moot_drafts(jobs, None), set())

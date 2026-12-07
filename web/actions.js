@@ -38,6 +38,20 @@ Merge into ${SNAP.baseBranch} using ${SNAP.rules.merge_method}, pinned to this c
       await refresh();
     } catch (er) { showErr("Land failed: " + er.message); t.disabled = false; t.textContent = `Land @${h.slice(0, 7)}`; }
   }
+  else if (t.dataset.selectLanding) {
+    e.preventDefault();
+    const n = t.dataset.selectLanding, label = t.textContent;
+    if (!confirm(`Select PR #${n} for landing?
+
+This adds the landing:next label to #${n} on GitHub under your account. Everyone using this repository sees it as the next PR to update and land. Review, CI and authorization gates still apply.`)) return;
+    t.disabled = true; t.textContent = "Selecting…";
+    try {
+      await api(`/api/prs/${n}/select-landing`);
+      showErr("");
+      showPrResult(`#${n} is selected for landing. Rechecking the queue…`);
+      await recheckQueue();
+    } catch (er) { showErr("Select failed: " + er.message); t.disabled = false; t.textContent = label; }
+  }
   else if (t.dataset.ready || t.dataset.rebase) {
     e.preventDefault();
     const rebase = !!t.dataset.rebase, n = +(t.dataset.rebase || t.dataset.ready), h = t.dataset.head, label = t.textContent;

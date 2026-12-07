@@ -22,6 +22,7 @@ function prActions(p, showHelp = true) {
   const ready = p.verdict === "ready" || p.verdict === "needs-auth";
   const review = p.gates.base.ok && state === "current" && CANDS.includes(p.number);
   const actions = [
+    selectBtn(p, p === SNAP.prs[0]),
     ready ? landBtn(p) : "",
     p.gates.base.ok && state === "conflict" ? link("Resolve conflicts", "/conflicts") : "",
     fixBtns(p),
@@ -132,7 +133,8 @@ function render(s) {
   const top = first?.gates.selection?.ok === false ? null : first;
   $("#candidate").innerHTML = top
     ? `<h2>Top candidate to land <small>${top.gates.selection ? "selected on GitHub" : "first in the suggested landing order"}</small></h2>${prCardHtml(top)}`
-    : `<h2>Top candidate</h2><div class="empty">${esc(first?.gates.selection?.text || "No open pull requests.")}</div>`;
+    : `<h2>Top candidate</h2><div class="empty">${esc(first?.gates.selection?.text || "No open pull requests.")}
+        ${first && selectBtn(first) ? `<div style="margin-top:8px">${ghLink(first.number, first.url)} ${esc(first.title)} ${selectBtn(first, true)}</div>` : ""}</div>`;
 
   // Up next
   $("#upnext").innerHTML = prs.length > (top ? 1 : 0) ? prs.slice(top ? 1 : 0).map((p, i) => `

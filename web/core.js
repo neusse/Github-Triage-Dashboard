@@ -98,6 +98,9 @@ const fixBtns = (p) => [
   p.gates.base.ok && prBranchState(p) === "behind" && canUpdateBranch(p)
     ? `<button type="button" class="small" data-rebase="${p.number}" data-head="${p.head}"${branchUpdates.has(p.number) ? " disabled" : ""}>${branchUpdates.has(p.number) ? "Updating branch…" : "Update branch"}</button>` : "",
 ].filter(Boolean).join(" ");
+// No open PR holds landing:next, so every PR is parked; selecting one lets it update and land.
+const selectBtn = (p, primary = false) => SNAP.canLand && p.gates.selection?.selectable
+  ? `<button type="button" class="small${primary ? " primary" : ""}" data-select-landing="${p.number}">Select for landing</button>` : "";
 const landBtn = (p) => SNAP.canLand ? `<button class="small primary" data-land="${p.number}" data-head="${p.head}" data-auth="${p.verdict === "needs-auth" ? 1 : ""}">Land @${p.head.slice(0, 7)}</button>` : "";
 const ghLink = (n, url) => `<a href="${esc(url)}" target="_blank" rel="noopener">#${n}</a>`;
 const verdictPill = (p, lg) => `<span class="pill ${VERDICT[p.verdict][0]} ${lg ? "lg" : ""}">${VERDICT[p.verdict][1]}</span>`;

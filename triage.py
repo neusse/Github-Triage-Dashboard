@@ -24,6 +24,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 from project_config import MERGE_METHODS, project, read_config, target_config, write_json
+from work_queue import moot_drafts
 
 try:
     PROJECT = project()
@@ -114,8 +115,9 @@ def landing_gate(info, number):
     if prs["totalCount"] == 1:
         selected = prs["nodes"][0]["number"]
         return {"ok": number == selected, "text": f"Selected PR #{selected}"}
-    return {"ok": False, "text": "Select one open PR with landing:next" if not prs["totalCount"]
-            else "Multiple open PRs have landing:next. Select one before landing."}
+    if not prs["totalCount"]:  # nothing selected: any open PR may be selected from the dashboard
+        return {"ok": False, "selectable": True, "text": "Select one open PR with landing:next"}
+    return {"ok": False, "text": "Multiple open PRs have landing:next. Select one before landing."}
 
 
 def base_branch() -> str:
@@ -1081,7 +1083,10 @@ class Handler(BaseHTTPRequestHandler):
                 viewer = jobs.viewer()
             except RuntimeError:
                 viewer = ""
-            visible = [j for j in jobs.list_jobs() if not j.get("dismissed")]
+            listed = jobs.list_jobs()
+            # Drafts whose PR or issue was merged or closed have nothing left to post; Today hides them too.
+            moot = moot_drafts(listed, snap)
+            visible = [j for j in listed if not j.get("dismissed") and j["id"] not in moot]
             recent = visible[:100] + [j for j in visible[100:] if j["id"] == include]
             ui_files = [f for f in (HERE / "web").iterdir() if f.suffix in (".html", ".js", ".css")]
             body = {"repo": REPO, "jobs": recent,
@@ -1199,6 +1204,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = jobs.approve_design(int(parts[2]), str(req.get("digest") or ""))
             elif parts[:2] == ["api", "prs"] and len(parts) == 4 and parts[3] == "land":
                 result = jobs.land_pr(int(parts[2]), str(req.get("head") or ""))
+            elif parts[:2] == ["api", "prs"] and len(parts) == 4 and parts[3] == "select-landing":
+                result = jobs.select_landing(int(parts[2]))
             elif parts[:2] == ["api", "prs"] and len(parts) == 4 and parts[3] == "ready":
                 result = jobs.mark_ready(int(parts[2]), str(req.get("head") or ""))
             elif parts[:2] == ["api", "prs"] and len(parts) == 4 and parts[3] == "rebase":
@@ -1238,7 +1245,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = jobs.post(parts[2], req.get("decision", ""), req.get("body", ""), bool(req.get("setLabel")))
             else:
                 return self._send(404, b'{"error":"not found"}', "application/json")
-            if parts[-1] in ("post", "approve-design", "land", "ready", "rebase"):
+            if parts[-1] in ("post", "approve-design", "land", "ready", "rebase", "select-landing"):
                 refresh_in_background()  # these change labels/assignees on GitHub; show it without a manual Refresh
             return self._send(200, json.dumps(result).encode(), "application/json")
         except (ValueError, FileNotFoundError) as e:
