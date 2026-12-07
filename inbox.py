@@ -76,6 +76,17 @@ def build_inbox(profiles: list[dict], root: Path = ROOT, now: dt.datetime | None
         else:
             at = timestamp(snap.get("generatedAt"))
             coverage.update(snapshotAt=at.isoformat() if at else None, stale=not at or now - at > FRESH_FOR)
+            if at:
+                # Snapshots list only open PRs and issues. A draft whose target is missing from a snapshot taken
+                # after the draft finished was merged or closed since, so there is nothing left to post.
+                open_now = {"pr": {p["number"] for p in snap.get("prs", [])} if "prs" in snap else None,
+                            "issue": ({i["number"] for i in snap["issues"].get("rows", [])}
+                                      if isinstance(snap.get("issues"), dict) else None)}
+                kind = {j["id"]: "pr" if j.get("type", "review") == "review" else "issue" for j in jobs}
+                drafts[:] = [d for d in drafts if d["repo"] != repo
+                             or open_now[kind[d["id"]]] is None
+                             or (timestamp(d["at"]) or now) > at
+                             or d["number"] in open_now[kind[d["id"]]]]
             for issue in snap.get("issues", {}).get("rows", []):
                 if issue.get("decision"):
                     decisions.append({"repo": repo, "number": issue["number"], "title": issue["title"],
