@@ -101,3 +101,30 @@ class InboxTest(unittest.TestCase):
             self.assertEqual([(r["number"], r["status"]) for r in data["running"]], [(2, "running")])
             self.assertEqual([d["number"] for d in data["drafts"]], [3])
             self.assertEqual([(l["number"], l["open"]) for l in data["landing"]], [(1, 5)])
+
+    def test_drafts_for_closed_prs_and_issues_leave_today_once_a_later_snapshot_shows_them_gone(self):
+        project = {"repo": "Team/One"}
+        scoped = parse_project(project).storage_path
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            write_json(root / "snapshots" / scoped / "latest.json", {
+                "repo": "Team/One", "generatedAt": at(9, 30).isoformat(),
+                "issues": {"rows": [{"number": 20, "title": "Still open", "decision": False}]},
+                "prs": [{"number": 10, "title": "Still open", "url": "", "head": "a1", "base": "main",
+                         "draft": False, "reviewCurrent": True, "stackedOn": None}],
+            })
+            drafts = (
+                ("aaaaaaaaaaa1", "review", 10, at(9)),     # open PR: kept
+                ("aaaaaaaaaaa2", "review", 11, at(9)),     # merged since: hidden
+                ("aaaaaaaaaaa3", "review", 12, at(9, 35)),  # newer than the snapshot: kept
+                ("aaaaaaaaaaa4", "triage", 20, at(9)),     # open issue: kept
+                ("aaaaaaaaaaa5", "design", 21, at(9)),     # closed issue: hidden
+            )
+            for job_id, kind, number, finished in drafts:
+                job = {"id": job_id, "type": kind, "pr": number, "title": f"#{number}",
+                       "status": "done", "finished": finished.isoformat()}
+                if kind != "review":
+                    job["target"] = "issue"
+                write_json(root / "work" / scoped / "jobs" / job_id / "job.json", job)
+            data = build_inbox([project], root, at(9, 40))
+            self.assertEqual(sorted(d["number"] for d in data["drafts"]), [10, 12, 20])
