@@ -1426,8 +1426,18 @@ def require_landing_selection(number):
         raise ValueError(gate["text"])
 
 
+# One worker serves one repository on many threads. Holding this across the fresh read, the check and the label
+# write means a second Select sees the first one's label and refuses, instead of both labelling.
+_selection_lock = threading.Lock()
+
+
 def select_landing(number: int) -> dict:
     """Apply landing:next to this PR when no open PR holds it. Never moves a selection someone else made."""
+    with _selection_lock:
+        return _select_landing(number)
+
+
+def _select_landing(number: int) -> dict:
     T.repo_info.cache_clear()
     info = T.repo_info()
     if info.get("landing") is None:

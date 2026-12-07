@@ -58,3 +58,41 @@ class LandingSelectionTest(unittest.TestCase):
         self.assertIn("does not use landing:next", run({"landing": None})[0])
         self.assertIn("write access", run(selection(), permission="READ")[0])
         self.assertIn("PR #4 is merged", run(selection(), pr_state="MERGED")[0])
+
+    def test_concurrent_selects_label_at_most_one_pr(self):
+        import threading
+        import time
+        labelled = []
+        reads = threading.Barrier(2, timeout=1)
+
+        def live_selection():
+            state = selection(*labelled) | {"viewerPermission": "WRITE"}
+            try:
+                reads.wait()  # without serialization, both requests read the empty selection here
+            except threading.BrokenBarrierError:
+                pass
+            return state
+
+        def add_label(args):
+            time.sleep(0.05)
+            labelled.append(int(args[2]))
+
+        results = {}
+
+        def select(n):
+            try:
+                results[n] = jobs.select_landing(n)
+            except ValueError as exc:
+                results[n] = str(exc)
+
+        with (patch.object(triage, "repo_info", side_effect=live_selection),
+              patch.object(triage, "gh_json", return_value={"state": "OPEN"}),
+              patch.object(triage, "gh", side_effect=add_label)):
+            threads = [threading.Thread(target=select, args=(n,)) for n in (4, 5)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(len(labelled), 1, results)
+        loser = 5 if labelled == [4] else 4
+        self.assertIn(f"PR #{labelled[0]} is already selected", results[loser])
